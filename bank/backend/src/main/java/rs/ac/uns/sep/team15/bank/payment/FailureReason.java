@@ -1,0 +1,14 @@
+package rs.ac.uns.sep.team15.bank.payment;
+
+public enum FailureReason {
+    INVALID_CARD,
+    CARD_EXPIRED,
+    INVALID_CVV,
+    HOLDER_NAME_MISMATCH,
+    INSUFFICIENT_FUNDS,
+    CURRENCY_MISMATCH,
+    FORM_EXPIRED,
+    FORM_ALREADY_USED,
+    MERCHANT_INACTIVE,
+    INTERNAL_ERROR
+}

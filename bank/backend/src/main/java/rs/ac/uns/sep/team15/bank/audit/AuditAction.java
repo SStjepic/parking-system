@@ -1,0 +1,14 @@
+package rs.ac.uns.sep.team15.bank.audit;
+
+public enum AuditAction {
+    PAYMENT_INITIATED,
+    PAYMENT_FORM_VIEWED,
+    CARD_SUBMITTED,
+    FUNDS_RESERVED,
+    PAYMENT_FAILED,
+    PAYMENT_EXPIRED,
+    PAYMENT_REVERSED,
+    CALLBACK_SENT,
+    CALLBACK_FAILED,
+    AUTH_FAILED
+}
