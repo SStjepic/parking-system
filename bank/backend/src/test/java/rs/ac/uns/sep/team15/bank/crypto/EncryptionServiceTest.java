@@ -1,74 +1,106 @@
 package rs.ac.uns.sep.team15.bank.crypto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Arrays;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 
 class EncryptionServiceTest {
 
-    static String key(int fill) {
-        byte[] bytes = new byte[32];
-        Arrays.fill(bytes, (byte) fill);
-        return Base64.getEncoder().encodeToString(bytes);
-    }
+    private static final String PAN = "4111111111111111";
 
-    static EncryptionService service(int fill) {
-        return new EncryptionService(new CryptoProperties(key(fill), key(2), key(3)));
-    }
+    private final EncryptionService service = new EncryptionService(CryptoTestKeys.properties());
 
     @Test
     void decryptReturnsOriginal() {
-        EncryptionService service = service(1);
-        String encrypted = service.encrypt("4111111111111111");
-        assertEquals("4111111111111111", service.decrypt(encrypted));
+        String encrypted = service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN);
+        assertEquals(PAN, service.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", encrypted));
     }
 
     @Test
     void sameInputGivesDifferentCiphertext() {
-        EncryptionService service = service(1);
-        assertNotEquals(service.encrypt("4111111111111111"), service.encrypt("4111111111111111"));
+        assertNotEquals(
+                service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN),
+                service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN));
     }
 
     @Test
     void ciphertextDoesNotContainPlainText() {
-        assertEquals(false, service(1).encrypt("4111111111111111").contains("4111111111111111"));
+        assertFalse(service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN).contains(PAN));
+    }
+
+    @Test
+    void ciphertextMovedToAnotherRowIsRejected() {
+        String encrypted = service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.CARD_PAN, "hash-2", encrypted));
+    }
+
+    @Test
+    void ciphertextUsedForAnotherPurposeIsRejected() {
+        String encrypted = service.encrypt(EncryptionPurpose.CARD_PAN, "same-context", PAN);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.MERCHANT_HMAC_KEY, "same-context", encrypted));
     }
 
     @Test
     void tamperedCiphertextIsRejected() {
-        EncryptionService service = service(1);
-        String[] parts = service.encrypt("secret").split(":");
+        String[] parts = service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN).split(":");
         byte[] cipherText = Base64.getDecoder().decode(parts[2]);
         cipherText[0] ^= 1;
         String tampered = parts[0] + ":" + parts[1] + ":" + Base64.getEncoder().encodeToString(cipherText);
-        assertThrows(IllegalArgumentException.class, () -> service.decrypt(tampered));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", tampered));
     }
 
     @Test
     void wrongKeyIsRejected() {
-        String encrypted = service(1).encrypt("secret");
-        assertThrows(IllegalArgumentException.class, () -> service(9).decrypt(encrypted));
+        EncryptionService other = new EncryptionService(new CryptoProperties(
+                CryptoTestKeys.key(9), CryptoTestKeys.key(2), CryptoTestKeys.key(3),
+                CryptoTestKeys.key(4), CryptoTestKeys.key(5)));
+        String encrypted = service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN);
+        assertThrows(IllegalArgumentException.class,
+                () -> other.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", encrypted));
     }
 
     @Test
     void unknownFormatIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> service(1).decrypt("garbage"));
-        assertThrows(IllegalArgumentException.class, () -> service(1).decrypt(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", "garbage"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", null));
     }
 
     @Test
-    void shortOrMissingKeyFailsAtStartup() {
+    void blankContextIsRejected() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.encrypt(EncryptionPurpose.CARD_PAN, "", PAN));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.encrypt(EncryptionPurpose.CARD_PAN, null, PAN));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.decrypt(EncryptionPurpose.CARD_PAN, " ", "v1:a:b"));
+    }
+
+    @Test
+    void invalidKeyFailsAtStartupForEveryPurpose() {
         String shortKey = Base64.getEncoder().encodeToString(new byte[16]);
-        assertThrows(IllegalStateException.class,
-                () -> new EncryptionService(new CryptoProperties(shortKey, key(2), key(3))));
-        assertThrows(IllegalStateException.class,
-                () -> new EncryptionService(new CryptoProperties("", key(2), key(3))));
-        assertThrows(IllegalStateException.class,
-                () -> new EncryptionService(new CryptoProperties("not base64!!", key(2), key(3))));
+        String good2 = CryptoTestKeys.key(2);
+        String good3 = CryptoTestKeys.key(3);
+        String good1 = CryptoTestKeys.key(1);
+        String good4 = CryptoTestKeys.key(4);
+        String good5 = CryptoTestKeys.key(5);
+
+        assertThrows(IllegalStateException.class, () -> new EncryptionService(
+                new CryptoProperties(shortKey, good2, good3, good4, good5)));
+        assertThrows(IllegalStateException.class, () -> new EncryptionService(
+                new CryptoProperties(good1, "", good3, good4, good5)));
+        assertThrows(IllegalStateException.class, () -> new EncryptionService(
+                new CryptoProperties(good1, good2, "not base64!!", good4, good5)));
+        assertThrows(IllegalStateException.class, () -> new EncryptionService(
+                new CryptoProperties(good1, good2, null, good4, good5)));
     }
 }

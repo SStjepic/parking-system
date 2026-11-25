@@ -8,14 +8,15 @@ import org.junit.jupiter.api.Test;
 
 class PanHashServiceTest {
 
-    private PanHashService service(int fill) {
+    private PanHashService service(int panHashKeyFill) {
         return new PanHashService(new CryptoProperties(
-                EncryptionServiceTest.key(1), EncryptionServiceTest.key(fill), EncryptionServiceTest.key(3)));
+                CryptoTestKeys.key(1), CryptoTestKeys.key(2), CryptoTestKeys.key(3),
+                CryptoTestKeys.key(panHashKeyFill), CryptoTestKeys.key(5)));
     }
 
     @Test
     void hashIsDeterministicAnd64HexChars() {
-        PanHashService service = service(2);
+        PanHashService service = service(4);
         String hash = service.hash("4111111111111111");
         assertEquals(hash, service.hash("4111111111111111"));
         assertEquals(64, hash.length());
@@ -24,12 +25,12 @@ class PanHashServiceTest {
 
     @Test
     void differentPanGivesDifferentHash() {
-        PanHashService service = service(2);
+        PanHashService service = service(4);
         assertNotEquals(service.hash("4111111111111111"), service.hash("4111111111111129"));
     }
 
     @Test
     void differentKeyGivesDifferentHash() {
-        assertNotEquals(service(2).hash("4111111111111111"), service(7).hash("4111111111111111"));
+        assertNotEquals(service(4).hash("4111111111111111"), service(7).hash("4111111111111111"));
     }
 }

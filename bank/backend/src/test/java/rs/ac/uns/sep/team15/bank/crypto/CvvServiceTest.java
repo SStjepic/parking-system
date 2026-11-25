@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class CvvServiceTest {
 
-    private final CvvService service = new CvvService(new CryptoProperties(
-            EncryptionServiceTest.key(1), EncryptionServiceTest.key(2), EncryptionServiceTest.key(3)));
+    private final CvvService service = new CvvService(CryptoTestKeys.properties());
 
     @Test
     void cvvHasThreeDigitsAndIsDeterministic() {
