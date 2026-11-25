@@ -29,7 +29,7 @@ public class EncryptionService {
                 aesKey(properties.panEncryptionKey(), "app.crypto.pan-encryption-key"));
         keys.put(EncryptionPurpose.MERCHANT_HMAC_KEY,
                 aesKey(properties.merchantKeyEncryptionKey(), "app.crypto.merchant-key-encryption-key"));
-        keys.put(EncryptionPurpose.STAFF_TOTP_SECRET,
+        keys.put(EncryptionPurpose.EMPLOYEE_TOTP_SECRET,
                 aesKey(properties.totpEncryptionKey(), "app.crypto.totp-encryption-key"));
     }
 
