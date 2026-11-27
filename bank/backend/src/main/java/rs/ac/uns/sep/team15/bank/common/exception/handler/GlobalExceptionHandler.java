@@ -94,4 +94,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         Object response = body instanceof ErrorResponse ? body : new ErrorResponse(status.value(), message);
         return super.handleExceptionInternal(exception, response, headers, status, request);
     }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse(503, exception.getMessage()));
+    }
 }
