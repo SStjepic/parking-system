@@ -10,17 +10,13 @@ These are unresolved design questions and known gaps. When one is resolved, dele
 - **Status query:** the parking system must be able to ask the PSP for a transaction's final status (special case 5, delayed confirmation). This call is not in the diagrams yet. Affects: student 3, student 4.
 - **Refund request:** the sequence diagrams send "Zahtev za refund", but its contract is undefined. Affects: student 3, student 2, all payment methods.
 
-## Parking data model
+Until this contract exists, the parking system implements against the assumptions in [features/parking-sessions.md](features/parking-sessions.md#assumed-psp-contract), including that the PSP expires its own transactions and always sends a final status, and that the webhook carries the PSP's success time.
 
-- Status names differ between the sequence diagrams and the data model. The diagrams say "ParkingOrder PENDING_PAYMENT" and `REFUND_REQUIRED`, while the model's `OrderStatus` has `CREATED` and `REFUND_PENDING`. Webhooks can report `ERROR` and `EXPIRED`, which have no `OrderStatus` yet. Pick one set of values and update the diagrams.
-- `ParkingOrder` is missing `version` (concurrent duplicate webhooks), `updatedAt`/`paidAt` and `merchantTimestamp` (Table 1).
-- Abandoned payments: what moves a `PENDING_PAYMENT` session to `CANCELLED` when no webhook ever arrives? Options are a timeout job, the status query, or both.
-- Pricing rules:
-  - How is a session priced when it spans two tariff windows?
-  - What happens outside the charging hours?
-  - Is the duration restricted to fixed steps?
-  - `currency` is on both `ParkingZone` and `Tariff`. Keep one.
-- Who manages zones and tariffs? Flyway seed data, or an admin role on `User`?
+## Parking
+
+- The spec lists "dozvoljene vremenske intervale" (allowed time intervals) as a zone rule, separately from charging hours. [ADR 0011](decisions/0011-parking-pricing.md) reads it as the duration step (whole hours). Confirm with the teaching assistant. If it means "times when parking is allowed at all", add a window per zone. Affects: student 3.
+- The data model and sequence diagrams don't reflect ADRs 0009–0011 yet (order statuses, new `ParkingOrder` fields, `Money`, currency removed from `ParkingZone`). Update and re-export them. Affects: team.
+- [ADR 0013](decisions/0013-authentication-by-client-type.md) (browser sessions, Spring Session JDBC for the PSP, tokens for bank mobile) is `Proposed` and needs agreement from students 1 and 4.
 
 ## Bank mobile app (React Native)
 

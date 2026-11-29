@@ -73,6 +73,11 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0006: Card data storage](decisions/0006-card-data-storage.md)
 - [0007: Bank mobile app uses React Native](decisions/0007-bank-mobile-app-react-native.md)
 - [0008: MFA with authenticator apps (TOTP)](decisions/0008-mfa-with-authenticator-apps.md)
+- [0009: Parking checkout uses a client idempotency key](decisions/0009-checkout-idempotency-key.md)
+- [0010: Parking session and order lifecycle](decisions/0010-parking-session-and-order-lifecycle.md)
+- [0011: Parking pricing](decisions/0011-parking-pricing.md)
+- [0012: Time handling in the parking system](decisions/0012-time-handling.md)
+- [0013: Authentication by client type](decisions/0013-authentication-by-client-type.md) (Proposed)
 
 ### API contracts
 
@@ -80,4 +85,4 @@ None yet. Next up: `api/parking-psp.md`. See [open questions](open-questions.md)
 
 ### Features
 
-None yet.
+- [Parking sessions](features/parking-sessions.md) (student 3)
