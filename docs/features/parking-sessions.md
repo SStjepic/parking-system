@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** In progress (F1 authentication done)
+- **Status:** In progress (F1 authentication and F2 vehicles done)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -46,10 +46,10 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 
 ### Vehicles
 
-- The license plate is normalized (uppercase, spaces and dashes removed), then validated loosely: `^[A-Z0-9ČĆŽŠĐ]{2,10}$`. Foreign, diplomatic and temporary plates must work, so the Serbian structure isn't enforced.
+- The license plate is normalized (Unicode NFC, whitespace and dashes removed, uppercased), then only its length is checked: 2–12 characters. Foreign, diplomatic and temporary plates must work, so neither the Serbian structure nor a character set is enforced: German district codes use umlauts (`TÜ`, `LÖ`), and some countries use non-Latin scripts (Chinese, Japanese, Arabic). 12 leaves room above the longest common formats (India uses 10).
 - `UNIQUE (user_id, license_plate)` on the normalized value.
-- Delete is a soft delete (Hibernate `@SoftDelete`), allowed at any time, including during an active session. Sessions keep pointing at the row.
-- Re-adding a deleted plate restores the soft-deleted row instead of inserting a new one. This avoids the unique constraint violation, keeps the vehicle's history linked, and stops delete + re-add from getting around the overlap rule. To verify with tests: a session's `@ManyToOne` vehicle still loads when the vehicle is soft-deleted, and how the hidden row gets restored (probably a native update).
+- Delete is a soft delete, allowed at any time, including during an active session. Sessions keep pointing at the row. It is a plain `deleted` column that every user-facing query filters explicitly, not Hibernate `@SoftDelete`: in Hibernate 7.4 a to-one association to a `@SoftDelete` entity can't be `LAZY` and doesn't resolve a deleted target, so a session would lose its vehicle (see the [F2 plan](../plans/parking-f2-vehicles.md) §1).
+- Re-adding a deleted plate restores the soft-deleted row instead of inserting a new one. The restored vehicle keeps its ID and `created_at`, and its name is replaced with the new request's name. This avoids the unique constraint violation, keeps the vehicle's history linked, and stops delete + re-add from getting around the overlap rule.
 - shortcut: overlap is checked per vehicle row (per user), not per plate across users. Two accounts holding the same plate could both park it. Upgrade if it matters.
 
 ### Data model changes against the diagram
@@ -60,7 +60,7 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 | `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable |
 | `ParkingOrder` | Add `userId` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `version`, `merchantTimestamp`, `updatedAt`, `paidAt`. `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT` and `CANCELLED`. |
 | `ParkingSession` | Unchanged (`startTime`/`endTime` stay null until activation) |
-| `Vehicle` | `deleted` is managed by `@SoftDelete` |
+| `Vehicle` | `deleted` is a plain column filtered in the repository |
 
 The diagram still needs re-exporting with these changes.
 
@@ -139,12 +139,24 @@ Planned env vars (none exist yet):
 2. Open `http://localhost:5172`. You are sent to `/login`. Register, and you land on the home page logged in. Refreshing keeps you logged in. Log out sends you back to `/login`.
 3. Audit rows: `docker compose exec parking-db psql -U postgres -d parking_system -c 'select action, actor_email, ip_address, created_at from audit_event order by created_at;'`
 
+## Vehicles (built, F2)
+
+- `GET /api/vehicles` (200, the caller's non-deleted vehicles as a JSON array sorted by plate), `POST /api/vehicles` (201 `{id, licensePlate, name, createdAt}`, 400 `errors.licensePlate` / `errors.name`, 409 if the caller already has the plate), `DELETE /api/vehicles/{id}` (204; 404 if unknown, already deleted or someone else's; 400 for a non-UUID ID).
+- `name` is optional: trimmed, blank becomes `null`, at most 50 characters.
+- Vehicle changes are not audited (not security events).
+
+### How to try it locally
+
+Log in at `http://localhost:5172` and open **Vehicles** in the header (`/vehicles`). Add, delete (with a confirmation dialog) and re-add plates there.
+
 ## Tests
+
+Built (F2): `vehicle/LicensePlatesTests` (normalization, NFC, Turkish locale, length boundaries, any character set, empty input), `vehicle/VehicleControllerTests` (create, validation, 409 after normalization, two users with the same plate, list scoping and order, soft delete, another user's ID → 404, restore of the same row, 401, CSRF), `vehicle/VehicleRepositoryTests` (a deleted vehicle still loads by ID). `support/TestUsers` logs a test user in without BCrypt.
 
 Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, password policy boundaries, login, CSRF, session ID change, identical failures, lockout and unlock with a mutable `Clock`, `me`, logout, audit rows), `auth/AuthSessionCookieTests` (real Tomcat: cookie attributes, 15 min timeout, the old cookie is rejected after logout), `WebSetupTests` (deny by default, CSRF, health, error mapping).
 
 Planned:
 
-- Unit tests for pricing (tariff at start, charging hours, missing or overlapping tariffs, DST date), plate normalization and the status state machines
+- Unit tests for pricing (tariff at start, charging hours, missing or overlapping tariffs, DST date) and the status state machines
 - MockMvc tests for auth, ownership (another user's IDs return 404), checkout (409 price change, 503 when the PSP is down, idempotent retries), webhook (bad signature, wrong amount, duplicates, success after cancellation) and the jobs with a fixed `Clock`
 - PSP calls stubbed at the HTTP boundary
