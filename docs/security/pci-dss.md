@@ -27,7 +27,7 @@ The spec requires the complete requirements 3, 4 and 7, plus requirements 8 (wit
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
 | 7.2 | Role-based access, deny by default (PSP: `SUPER_ADMIN`, `CLIENT`) | PSP | | planned |
-| 7.2 | Users can access only their own resources (vehicles, sessions, accounts) | Parking, Bank | | planned |
+| 7.2 | Users can access only their own resources (vehicles, sessions, accounts) | Parking, Bank | Parking vehicles: `parking_system/.../vehicle/VehicleRepository.java` (`findByIdAndUserIdAndDeletedFalse`, `findByUserIdAndDeletedFalseOrderByLicensePlate`), `VehicleService`, `VehicleControllerTests#deleteOfOtherUsersVehicleIs404AndChangesNothing`, `#listsOnlyCallersActiveVehiclesSortedByPlate`. Sessions and bank accounts not yet. | partial |
 | 7.2 | Deny by default: every endpoint except register, login, CSRF bootstrap, health and `/error` requires login | Parking | `parking_system/.../config/SecurityConfig.java`, `WebSetupTests#deniesAnonymousByDefault` | done |
 
 ## Requirement 8: Identify users and authenticate access

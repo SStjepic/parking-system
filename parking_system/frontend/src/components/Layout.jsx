@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth/AuthContext.js";
 
 export function Layout() {
@@ -22,6 +22,9 @@ export function Layout() {
           <Link to="/" className="font-semibold">
             Parking system
           </Link>
+          <NavLink to="/vehicles" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
+            Vehicles
+          </NavLink>
           <span className="ml-auto text-sm text-slate-600">{user.email}</span>
           <button
             type="button"

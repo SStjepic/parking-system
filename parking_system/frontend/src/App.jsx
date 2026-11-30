@@ -7,6 +7,7 @@ import { GuestOnly, RequireAuth } from "./components/RequireAuth.jsx";
 import { HomePage } from "./pages/HomePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { RegisterPage } from "./pages/RegisterPage.jsx";
+import { VehiclesPage } from "./pages/VehiclesPage.jsx";
 
 function AppRoutes() {
   const { loading } = useAuth();
@@ -21,6 +22,7 @@ function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="/vehicles" element={<VehiclesPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

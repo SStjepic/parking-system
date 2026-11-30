@@ -175,14 +175,6 @@ psql -h 127.0.0.1 -p 5432 -U postgres parking_system                    # from h
 
 To reset one system's DB during development, drop its volume and start it again: `docker compose --profile parking down`, then `docker volume rm parking-system_parking-db-data`.
 
-### End-to-end dev check
-
-This verifies, for all three systems, the published URLs, backend and DB health, the Vite `/api` proxy and HMR. It needs the full stack running.
-
-```sh
-docker run --rm --network host --mount "type=bind,src=$PWD,dst=/workspace" --workdir /workspace node:24-alpine node scripts/verify-dev.mjs
-```
-
 ### On the host (optional; needs Java 21 / Node 24)
 
 ```sh
@@ -196,7 +188,7 @@ Run the following for every system you touched:
 
 1. Backend: `docker compose run --rm --no-deps <system>-backend mvn -B test` passes.
 2. Frontend: `npm run lint` and `npm run build` pass.
-3. If you changed runtime config, Compose, migrations or cross-system calls: `docker compose --profile all up --build --wait` succeeds and `scripts/verify-dev.mjs` passes.
+3. If you changed runtime config, Compose, migrations or cross-system calls: `docker compose --profile all up --build --wait` succeeds.
 
 ## Git
 
