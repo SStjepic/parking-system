@@ -3,8 +3,7 @@ package rs.ac.uns.sep.team15.parkingsystem.common.exception.handler;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -17,13 +16,14 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import rs.ac.uns.sep.team15.parkingsystem.common.dto.ErrorResponse;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.BadRequestException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.NotFoundException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.UnauthorizedException;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException exception) {
@@ -34,6 +34,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException exception) {
         return ResponseEntity.badRequest().body(new ErrorResponse(400, exception.getMessage()));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> handleUnauthorized(UnauthorizedException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse(401, exception.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(409, exception.getMessage()));
     }
 
     @ExceptionHandler({InternalServerErrorException.class, Exception.class})
