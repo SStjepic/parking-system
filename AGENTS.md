@@ -29,6 +29,7 @@ Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyw
 
 - **YAGNI.** Build what the task needs now. No speculative features, options, flags, config properties, extension points, interfaces with one implementation, generic "frameworks" or "for later" code.
 - Reuse what already exists in the system, then the standard library and Spring, then already installed dependencies. Do not add a dependency for something a few lines can do. Every new dependency must be justified in the PR description.
+- Before hand-writing non-trivial plumbing, ask whether a well-maintained library already solves it. Examples are caching and polling server state, cancelling stale requests, date and time handling, and QR codes. Add one when the current task needs it and it replaces code that would be buggy or tedious to maintain. "We might need it later", "it's popular" or a small convenience are not reasons. If a library would help in a later feature, say so and add it in that feature.
 - Keep the existing structure and conventions. Do not refactor, reformat or rename unrelated code in the same change.
 - Deletion beats addition. Remove dead code instead of commenting it out.
 - Be lazy about the solution, never about completeness. Update every caller, test, migration, doc and config your change affects.
@@ -53,7 +54,7 @@ Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyw
 
 ### Security (this is a payment system)
 
-The spec requires PCI DSS v4.0.1 requirements 3, 4, 7, 8 and 10. Track controls in `docs/security/pci-dss.md`.
+The spec requires PCI DSS v4.0.1 requirements 3, 4, 7, 8 and 10. [ADR 0014](docs/decisions/0014-pci-dss-scope-per-system.md) says which requirement applies to which system. Cite PCI DSS as the reason for a control only where that ADR puts it in scope, and call everything else hardening. Track controls in `docs/security/pci-dss.md`.
 
 - **Never trust the client.** Amounts, currencies, prices and statuses are computed or verified server-side. The parking system computes the price. The PSP and bank never accept an amount change after a transaction is created. A webhook's amount and currency are checked against the stored order.
 - **Authenticate every cross-system call.** Merchant → PSP uses an API key. PSP → bank and webhooks use signatures (HMAC) or certificates. Compare secrets and signatures in constant time (`MessageDigest.isEqual`). Reject requests with stale timestamps, and handle replays idempotently.
@@ -61,7 +62,7 @@ The spec requires PCI DSS v4.0.1 requirements 3, 4, 7, 8 and 10. Track controls 
 - **Never log** PANs, CVVs, passwords, API keys, tokens, MFA secrets or full request bodies of payment endpoints.
 - **Secrets** come from environment variables. Never commit them. `.env*` files are gitignored, except `.env.development` (non-secret dev defaults) and `*.example`. Only hashes or encrypted values of API keys are stored.
 - **Passwords:** use Spring Security's `PasswordEncoder` (BCrypt or Argon2). MFA uses TOTP from an authenticator app such as Google Authenticator (see ADR 0008).
-- **Authorization:** check that the caller owns the resource (vehicle, session, order, transaction, account). Never trust IDs from the request alone (prevents IDOR). Deny by default. `SecurityConfig` currently permits everything, so any endpoint that touches user or payment data must get proper rules once auth exists.
+- **Authorization:** check that the caller owns the resource (vehicle, session, order, transaction, account). Never trust IDs from the request alone (prevents IDOR). Deny by default. The parking `SecurityConfig` denies by default. The bank's and PSP's still permit everything, so any endpoint there that touches user or payment data must get proper rules once auth exists.
 - **Input validation:** use Bean Validation on every request DTO, with explicit sizes and formats. Use JPA/parameterized queries only and never concatenate SQL or JPQL.
 - **Redirects:** success, failed and error URLs come from server-side merchant configuration, never from request parameters (prevents open redirects).
 - **Randomness:** use `SecureRandom` or `UUID.randomUUID()` for IDs, tokens, STANs and order IDs.

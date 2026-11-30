@@ -1,10 +1,40 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./index.css";
+import { useAuth } from "./auth/AuthContext.js";
+import { AuthProvider } from "./auth/AuthProvider.jsx";
+import { Layout } from "./components/Layout.jsx";
+import { GuestOnly, RequireAuth } from "./components/RequireAuth.jsx";
+import { HomePage } from "./pages/HomePage.jsx";
+import { LoginPage } from "./pages/LoginPage.jsx";
+import { RegisterPage } from "./pages/RegisterPage.jsx";
+
+function AppRoutes() {
+  const { loading } = useAuth();
+  if (loading) return null;
+
+  return (
+    <Routes>
+      <Route element={<GuestOnly />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route element={<RequireAuth />}>
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 function App() {
   return (
-    <section className="flex justify-center">
-      <h1 className="text-2xl">Parking system</h1>
-    </section>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

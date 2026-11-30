@@ -78,6 +78,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0011: Parking pricing](decisions/0011-parking-pricing.md)
 - [0012: Time handling in the parking system](decisions/0012-time-handling.md)
 - [0013: Authentication by client type](decisions/0013-authentication-by-client-type.md) (Proposed)
+- [0014: PCI DSS scope per system](decisions/0014-pci-dss-scope-per-system.md) (Proposed)
 
 ### API contracts
 

@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** Planned
+- **Status:** In progress (F1 authentication done)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -121,7 +121,27 @@ Planned env vars (none exist yet):
 | `PSP_API_KEY` | none | Secret. Issued by the PSP. |
 | `PSP_WEBHOOK_SECRET` | none | Secret. Shared with the PSP. |
 
+## Authentication (built, F1)
+
+- `POST /api/auth/register` (201 `{id, email}`), `POST /api/auth/login` (200 `{id, email}`, session cookie), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 or 401), `GET /api/auth/csrf` (204, sets the `XSRF-TOKEN` cookie).
+- Everything else under the backend requires login (deny by default), except `/actuator/health` and `/error`. Unauthenticated requests get JSON 401, CSRF failures JSON 403.
+- Session: `JSESSIONID` is `HttpOnly` + `SameSite=Lax`, with a 15 min idle timeout, cookie-only tracking, a new session ID on login, and invalidation on logout. CSRF: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`, required on every non-GET request, including login and register. The token is rotated on login.
+- Email is trimmed and lowercased. Password: at least 8 characters, no composition rules, at most 72 bytes UTF-8 (the BCrypt limit; login enforces it too, so it never causes a 500). Stored as a BCrypt hash. Parking accounts are consumer accounts, outside PCI DSS req. 8 ([ADR 0014](../decisions/0014-pci-dss-scope-per-system.md)).
+- Lockout (brute-force hardening, not a PCI control): 10 failed logins lock the account for 30 min. The password is always checked first, so a locked account responds like any other failure (same body, same timing). Failures during a lock don't extend it.
+- Every failure returns the same 401 "Invalid email or password". **Accepted:** registering an existing email returns 409, which reveals that the account exists.
+- `audit_event` rows: `REGISTER`, `LOGIN_SUCCESS`, `LOGIN_FAILURE` (attempted email, never the password), `ACCOUNT_LOCKED`, `LOGOUT`, with IP and time. shortcut: the IP is `getRemoteAddr()`, which in dev is the Vite proxy's container IP.
+- Later features get the user with `@AuthenticationPrincipal AuthenticatedUser` (`id`, `email`).
+- Data model additions not on the diagram: `audit_event`; `users.failed_login_attempts`, `users.locked_until`.
+
+### How to try it locally
+
+1. `docker compose --profile parking up --build --wait`
+2. Open `http://localhost:5172`. You are sent to `/login`. Register, and you land on the home page logged in. Refreshing keeps you logged in. Log out sends you back to `/login`.
+3. Audit rows: `docker compose exec parking-db psql -U postgres -d parking_system -c 'select action, actor_email, ip_address, created_at from audit_event order by created_at;'`
+
 ## Tests
+
+Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, password policy boundaries, login, CSRF, session ID change, identical failures, lockout and unlock with a mutable `Clock`, `me`, logout, audit rows), `auth/AuthSessionCookieTests` (real Tomcat: cookie attributes, 15 min timeout, the old cookie is rejected after logout), `WebSetupTests` (deny by default, CSRF, health, error mapping).
 
 Planned:
 

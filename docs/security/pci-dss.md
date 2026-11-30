@@ -2,6 +2,8 @@
 
 The spec requires the complete requirements 3, 4 and 7, plus requirements 8 (with MFA through an authenticator app) and 10. Add a row for each control as you implement it.
 
+**Scope:** [ADR 0014](../decisions/0014-pci-dss-scope-per-system.md) says which requirement applies to which system. Add a row only where it puts the requirement in scope. Controls outside that scope go under [Hardening outside PCI DSS scope](#hardening-outside-pci-dss-scope), not under a requirement.
+
 - **Status:** `planned`, `partial` or `done`.
 - **Where:** the code path or config that implements it, so a reviewer can check it.
 
@@ -26,12 +28,13 @@ The spec requires the complete requirements 3, 4 and 7, plus requirements 8 (wit
 | --- | --- | --- | --- | --- |
 | 7.2 | Role-based access, deny by default (PSP: `SUPER_ADMIN`, `CLIENT`) | PSP | | planned |
 | 7.2 | Users can access only their own resources (vehicles, sessions, accounts) | Parking, Bank | | planned |
+| 7.2 | Deny by default: every endpoint except register, login, CSRF bootstrap, health and `/error` requires login | Parking | `parking_system/.../config/SecurityConfig.java`, `WebSetupTests#deniesAnonymousByDefault` | done |
 
 ## Requirement 8: Identify users and authenticate access
 
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
-| 8.3 | Passwords hashed with BCrypt/Argon2, with a password policy | all | | planned |
+| 8.3 | Passwords hashed with BCrypt/Argon2, with a password policy | Bank, PSP | | planned |
 | 8.3.5 | Forced password change on a new PSP client's first login | PSP | | planned |
 | 8.4 | MFA with TOTP from an authenticator app ([ADR 0008](../decisions/0008-mfa-with-authenticator-apps.md)) | PSP, Bank | | planned |
 | 8.6 | Merchant API keys and service credentials are stored hashed or as secrets, never in code | PSP, Parking | | planned |
@@ -40,8 +43,18 @@ The spec requires the complete requirements 3, 4 and 7, plus requirements 8 (wit
 
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
-| 10.2 | Audit log of logins, admin actions and transaction status changes (actor, action, resource, IP, time) | PSP, Bank, Parking | | planned |
+| 10.2 | Audit log of logins, admin actions and transaction status changes (actor, action, resource, IP, time) | PSP, Bank, Parking | Parking logins, failures, lockouts, logouts, registrations: `audit/AuditService.java`, table `audit_event`. Parking status changes: planned (F4/F5). | partial |
 | 10.3 | Audit logs are protected from modification (append-only) | PSP, Bank | | planned |
+
+## Hardening outside PCI DSS scope
+
+Good practice in systems or for accounts that ADR 0014 places outside a requirement. Don't cite these as PCI controls.
+
+| Control | System | Where | Status |
+| --- | --- | --- | --- |
+| Consumer passwords: BCrypt; at least 8 characters, no composition rules, at most 72 bytes (OWASP ASVS V6.2); identical response for every login failure | Parking | `auth/dto/RegisterRequest.java`, `auth/AuthService.java`, `AuthControllerTests` | done |
+| Lockout after 10 failed logins for 30 min (brute-force protection) | Parking | `auth/LoginAttemptService.java`, `user/User.java`, `AuthControllerTests` | done |
+| Server session: 15 min idle timeout, new session ID on login, logout invalidates it, `HttpOnly` + `SameSite=Lax` cookie, CSRF tokens ([ADR 0013](../decisions/0013-authentication-by-client-type.md)) | Parking | `application.properties` (`server.servlet.session.*`), `config/SecurityConfig.java`, `AuthController#login`, `AuthSessionCookieTests` | done |
 
 ## Not covered by the spec's scope
 

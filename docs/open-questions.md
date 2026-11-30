@@ -17,6 +17,7 @@ Until this contract exists, the parking system implements against the assumption
 - The spec lists "dozvoljene vremenske intervale" (allowed time intervals) as a zone rule, separately from charging hours. [ADR 0011](decisions/0011-parking-pricing.md) reads it as the duration step (whole hours). Confirm with the teaching assistant. If it means "times when parking is allowed at all", add a window per zone. Affects: student 3.
 - The data model and sequence diagrams don't reflect ADRs 0009–0011 yet (order statuses, new `ParkingOrder` fields, `Money`, currency removed from `ParkingZone`). Update and re-export them. Affects: team.
 - [ADR 0013](decisions/0013-authentication-by-client-type.md) (browser sessions, Spring Session JDBC for the PSP, tokens for bank mobile) is `Proposed` and needs agreement from students 1 and 4.
+- [ADR 0014](decisions/0014-pci-dss-scope-per-system.md) (which PCI DSS requirement applies to which system; parking user accounts are outside req. 8) is `Proposed`. It needs agreement from students 1, 2 and 4, and a check of the consumer-account exclusion against the PCI DSS v4.0.1 text.
 
 ## Bank mobile app (React Native)
 
