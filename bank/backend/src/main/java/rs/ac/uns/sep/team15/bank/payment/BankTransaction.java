@@ -41,6 +41,13 @@ public class BankTransaction {
     @JoinColumn(name = "merchant_id", nullable = false)
     private Merchant merchant;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "payee_account_id", nullable = false)
+    private Account payeeAccount;
+
+    @Column(name = "payee_tax_id", nullable = false, length = 9)
+    private String payeeTaxId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "payer_account_id")
     private Account payerAccount;

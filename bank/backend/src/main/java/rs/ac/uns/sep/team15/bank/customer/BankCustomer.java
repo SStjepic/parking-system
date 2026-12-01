@@ -34,6 +34,9 @@ public class BankCustomer {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(name = "tax_id", length = 9)
+    private String taxId;
+
     @Column(name = "password_hash")
     private String passwordHash;
 

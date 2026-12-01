@@ -35,36 +35,40 @@ class SchemaMappingTest {
     @Autowired MerchantRepository merchants;
     @Autowired BankTransactionRepository transactions;
 
-    private Account newAccount(String balance, String reserved) {
+    private BankCustomer newCustomer(CustomerType type, String taxId) {
         BankCustomer customer = new BankCustomer();
-        customer.setCustomerType(CustomerType.INDIVIDUAL);
-        customer.setFullName("Test Korisnik");
+        customer.setCustomerType(type);
+        customer.setFullName("Test Customer");
         customer.setEmail(UUID.randomUUID() + "@test.local");
-        customers.save(customer);
+        customer.setTaxId(taxId);
+        return customer;
+    }
 
+    private Account newAccount(String balance, String reserved, String currency) {
         Account account = new Account();
-        account.setCustomer(customer);
+        account.setCustomer(customers.saveAndFlush(newCustomer(CustomerType.INDIVIDUAL, null)));
         account.setAccountNumber(UUID.randomUUID().toString().substring(0, 18));
-        account.setCurrency("RSD");
+        account.setCurrency(currency);
         account.setBalance(new BigDecimal(balance));
         account.setReservedBalance(new BigDecimal(reserved));
         return account;
     }
 
     private Merchant newMerchant() {
-        Account merchantAccount = accounts.saveAndFlush(newAccount("0", "0"));
         Merchant merchant = new Merchant();
-        merchant.setPspMerchantId("M-" + UUID.randomUUID());
-        merchant.setName("Parking");
-        merchant.setAccount(merchantAccount);
+        merchant.setPspMerchantId("MRC-" + UUID.randomUUID().toString().substring(0, 12));
+        merchant.setName("Test PSP");
+        merchant.setAccount(accounts.saveAndFlush(newAccount("0", "0", "RSD")));
         merchant.setHmacKeyCiphertext("cipher");
-        merchant.setCallbackUrl("http://payment-processor-backend:8083/api/callbacks/bank");
+        merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
         return merchants.saveAndFlush(merchant);
     }
 
-    private BankTransaction newTransaction(Merchant merchant, String stan, Instant ts) {
+    private BankTransaction newTx(Merchant merchant, String stan, Instant ts) {
         BankTransaction tx = new BankTransaction();
         tx.setMerchant(merchant);
+        tx.setPayeeAccount(merchant.getAccount());
+        tx.setPayeeTaxId("100000016");
         tx.setStan(stan);
         tx.setPspTimestamp(ts);
         tx.setAmount(new BigDecimal("250.00"));
@@ -78,7 +82,7 @@ class SchemaMappingTest {
 
     @Test
     void persistsAndReadsAccount() {
-        Account saved = accounts.saveAndFlush(newAccount("100.00", "0"));
+        Account saved = accounts.saveAndFlush(newAccount("100.00", "0", "RSD"));
         Account loaded = accounts.findById(saved.getId()).orElseThrow();
         assertEquals(0, new BigDecimal("100").compareTo(loaded.getBalance()));
     }
@@ -86,13 +90,42 @@ class SchemaMappingTest {
     @Test
     void databaseRejectsReservedGreaterThanBalance() {
         assertThrows(DataIntegrityViolationException.class,
-                () -> accounts.saveAndFlush(newAccount("100.00", "150.00")));
+                () -> accounts.saveAndFlush(newAccount("100.00", "150.00", "RSD")));
     }
 
     @Test
-    void persistsTransactionWithEnums() {
+    void databaseRejectsAccountsThatAreNotInDinars() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> accounts.saveAndFlush(newAccount("100.00", "0", "EUR")));
+    }
+
+    @Test
+    void businessCustomerRequiresTaxId() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, null)));
+    }
+
+    @Test
+    void individualCustomerMustNotHaveTaxId() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> customers.saveAndFlush(newCustomer(CustomerType.INDIVIDUAL, "100000016")));
+    }
+
+    @Test
+    void taxIdIsUnique() {
+        String taxId = "100000024";
+        if (!customers.existsByTaxId(taxId)) {
+            customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, taxId));
+        }
+        assertThrows(DataIntegrityViolationException.class,
+                () -> customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, taxId)));
+        assertEquals(taxId, customers.findByTaxId(taxId).orElseThrow().getTaxId());
+    }
+
+    @Test
+    void persistsTransactionWithEnumsAndPayeeAccount() {
         Merchant merchant = newMerchant();
-        BankTransaction tx = newTransaction(merchant, "000001", Instant.now());
+        BankTransaction tx = newTx(merchant, "000001", Instant.now());
         tx.changeStatus(BankTransactionStatus.FAILED);
         tx.setFailureReason(FailureReason.INSUFFICIENT_FUNDS);
         BankTransaction saved = transactions.saveAndFlush(tx);
@@ -100,14 +133,15 @@ class SchemaMappingTest {
         BankTransaction loaded = transactions.findByPaymentId(saved.getPaymentId()).orElseThrow();
         assertEquals(BankTransactionStatus.FAILED, loaded.getStatus());
         assertEquals(FailureReason.INSUFFICIENT_FUNDS, loaded.getFailureReason());
+        assertEquals("100000016", loaded.getPayeeTaxId());
     }
 
     @Test
     void duplicateMerchantStanTimestampIsRejected() {
         Merchant merchant = newMerchant();
         Instant ts = Instant.now();
-        transactions.saveAndFlush(newTransaction(merchant, "000002", ts));
+        transactions.saveAndFlush(newTx(merchant, "000002", ts));
         assertThrows(DataIntegrityViolationException.class,
-                () -> transactions.saveAndFlush(newTransaction(merchant, "000002", ts)));
+                () -> transactions.saveAndFlush(newTx(merchant, "000002", ts)));
     }
 }
