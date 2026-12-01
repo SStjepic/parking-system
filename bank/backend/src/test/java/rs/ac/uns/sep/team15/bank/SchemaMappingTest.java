@@ -113,10 +113,8 @@ class SchemaMappingTest {
 
     @Test
     void taxIdIsUnique() {
-        String taxId = "100000024";
-        if (!customers.existsByTaxId(taxId)) {
-            customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, taxId));
-        }
+        String taxId = "200000013";
+        customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, taxId));
         assertThrows(DataIntegrityViolationException.class,
                 () -> customers.saveAndFlush(newCustomer(CustomerType.BUSINESS, taxId)));
         assertEquals(taxId, customers.findByTaxId(taxId).orElseThrow().getTaxId());
