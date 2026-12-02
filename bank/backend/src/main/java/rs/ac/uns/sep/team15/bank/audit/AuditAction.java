@@ -3,6 +3,7 @@ package rs.ac.uns.sep.team15.bank.audit;
 public enum AuditAction {
     PAYMENT_INITIATED,
     PAYMENT_FORM_VIEWED,
+    PAYMENT_INIT_REJECTED,
     CARD_SUBMITTED,
     FUNDS_RESERVED,
     PAYMENT_FAILED,
