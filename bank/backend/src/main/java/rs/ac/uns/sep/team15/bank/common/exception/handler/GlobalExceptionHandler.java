@@ -100,4 +100,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new ErrorResponse(503, exception.getMessage()));
     }
+
+    @ExceptionHandler(ValidationFailedException.class)
+    public ResponseEntity<ErrorResponse> handleValidationFailed(ValidationFailedException exception) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(400, "Validation failed", exception.getErrors()));
+    }
 }
