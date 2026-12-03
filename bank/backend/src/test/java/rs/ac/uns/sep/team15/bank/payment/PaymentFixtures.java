@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.bank.payment;
 
 import java.math.BigDecimal;
+import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -80,12 +81,16 @@ public class PaymentFixtures {
     }
 
     public Merchant psp() {
+        return psp(new byte[32]);
+    }
+
+    public Merchant psp(byte[] hmacKey) {
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId("MRC-F-" + UUID.randomUUID().toString().substring(0, 12));
         merchant.setName("Fixture PSP");
         merchant.setAccount(account(business("Fixture PSP"), "0"));
         merchant.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY,
-                merchant.getPspMerchantId(), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
+                merchant.getPspMerchantId(), Base64.getEncoder().encodeToString(hmacKey)));
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
         return merchants.saveAndFlush(merchant);
     }
