@@ -28,35 +28,44 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditAction;
-import rs.ac.uns.sep.team15.bank.audit.AuditEventRepository;
-import rs.ac.uns.sep.team15.bank.auth.PspPrincipal;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.auth.model.PspPrincipal;
 import rs.ac.uns.sep.team15.bank.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.bank.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.bank.common.exception.ServiceUnavailableException;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionPurpose;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
-import rs.ac.uns.sep.team15.bank.customer.TaxIdValidator;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.ExchangeRate;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.ExchangeRateRepository;
-import rs.ac.uns.sep.team15.bank.issuing.AccountNumberGenerator;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.model.ExchangeRate;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.repository.ExchangeRateRepository;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentRequest;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentResponse;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitResult;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
+import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
+import rs.ac.uns.sep.team15.bank.payment.service.PaymentInitService;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class PaymentInitServiceTest {
 
-    @Autowired PaymentInitService service;
+    @Autowired
+    PaymentInitService service;
     @Autowired MerchantRepository merchants;
     @Autowired BankCustomerRepository customers;
     @Autowired AccountRepository accounts;
-    @Autowired BankTransactionRepository transactions;
+    @Autowired
+    BankTransactionRepository transactions;
     @Autowired ExchangeRateRepository exchangeRates;
     @Autowired AuditEventRepository audit;
     @Autowired EncryptionService encryption;

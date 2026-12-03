@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.issuing.generator.TemporaryPasswordGenerator;
 
 class TemporaryPasswordGeneratorTest {
 

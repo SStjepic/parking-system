@@ -15,39 +15,47 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditAction;
-import rs.ac.uns.sep.team15.bank.audit.AuditEventRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditService;
-import rs.ac.uns.sep.team15.bank.card.Card;
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.card.CardInputValidator;
-import rs.ac.uns.sep.team15.bank.card.CardRepository;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.card.model.Card;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInputValidator;
+import rs.ac.uns.sep.team15.bank.card.repository.CardRepository;
 import rs.ac.uns.sep.team15.bank.common.exception.BadRequestException;
-import rs.ac.uns.sep.team15.bank.crypto.CvvService;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionPurpose;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.crypto.PanHashService;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
+import rs.ac.uns.sep.team15.bank.crypto.service.CvvService;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.crypto.service.PanHashService;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
+import rs.ac.uns.sep.team15.bank.issuing.generator.CardExpiryGenerator;
+import rs.ac.uns.sep.team15.bank.issuing.generator.PanGenerator;
+import rs.ac.uns.sep.team15.bank.issuing.service.CardIssuingService;
+import rs.ac.uns.sep.team15.bank.issuing.service.IssuedCard;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class CardIssuingServiceTest {
 
-    @Autowired CardIssuingService service;
+    @Autowired
+    CardIssuingService service;
     @Autowired CardRepository cards;
     @Autowired AccountRepository accounts;
     @Autowired BankCustomerRepository customers;
     @Autowired AuditEventRepository audit;
-    @Autowired CardExpiryGenerator expiryGenerator;
+    @Autowired
+    CardExpiryGenerator expiryGenerator;
     @Autowired PanHashService panHashService;
     @Autowired CvvService cvvService;
     @Autowired EncryptionService encryptionService;
     @Autowired AuditService auditService;
-    @Autowired AccountNumberGenerator accountNumbers;
+    @Autowired
+    AccountNumberGenerator accountNumbers;
 
     private Account newAccount() {
         BankCustomer customer = new BankCustomer();

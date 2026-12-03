@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditSanitizer;
 
 class AuditSanitizerTest {
 

@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.crypto.config.CryptoProperties;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
 
 class EncryptionServiceTest {
 

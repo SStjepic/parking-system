@@ -1,5 +1,7 @@
 package rs.ac.uns.sep.team15.bank.crypto;
 
+import rs.ac.uns.sep.team15.bank.crypto.config.CryptoProperties;
+
 import java.util.Arrays;
 import java.util.Base64;
 

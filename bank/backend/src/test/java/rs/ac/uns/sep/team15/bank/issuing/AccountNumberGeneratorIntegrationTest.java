@@ -14,17 +14,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class AccountNumberGeneratorIntegrationTest {
 
-    @Autowired AccountNumberGenerator generator;
+    @Autowired
+    AccountNumberGenerator generator;
     @Autowired AccountRepository accounts;
     @Autowired BankCustomerRepository customers;
 

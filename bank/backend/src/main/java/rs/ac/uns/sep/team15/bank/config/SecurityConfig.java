@@ -15,11 +15,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import rs.ac.uns.sep.team15.bank.audit.AuditService;
-import rs.ac.uns.sep.team15.bank.auth.JsonErrorWriter;
-import rs.ac.uns.sep.team15.bank.auth.PspAuthenticationFilter;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.auth.filter.JsonErrorWriter;
+import rs.ac.uns.sep.team15.bank.auth.filter.PspAuthenticationFilter;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 @Configuration
 public class SecurityConfig {

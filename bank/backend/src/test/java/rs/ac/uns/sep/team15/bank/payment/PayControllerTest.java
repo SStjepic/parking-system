@@ -17,10 +17,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.issuing.IssuedCard;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.issuing.service.IssuedCard;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.payment.PaymentFixtures.Buyer;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentResponse;
 
 @SpringBootTest
 @AutoConfigureMockMvc

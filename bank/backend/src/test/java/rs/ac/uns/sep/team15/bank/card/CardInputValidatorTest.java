@@ -8,6 +8,8 @@ import java.time.YearMonth;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInput;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInputValidator;
 
 class CardInputValidatorTest {
 

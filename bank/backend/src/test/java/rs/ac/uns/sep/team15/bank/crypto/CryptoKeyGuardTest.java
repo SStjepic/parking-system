@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.crypto.config.CryptoProperties;
+import rs.ac.uns.sep.team15.bank.crypto.guard.CryptoKeyGuard;
 
 class CryptoKeyGuardTest {
 

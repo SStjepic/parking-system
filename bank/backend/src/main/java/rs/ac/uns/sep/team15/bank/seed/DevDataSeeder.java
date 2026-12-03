@@ -16,22 +16,22 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.card.Card;
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.card.CardRepository;
-import rs.ac.uns.sep.team15.bank.crypto.CvvService;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionPurpose;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
-import rs.ac.uns.sep.team15.bank.customer.TaxIdValidator;
-import rs.ac.uns.sep.team15.bank.issuing.AccountNumberGenerator;
-import rs.ac.uns.sep.team15.bank.issuing.CardIssuingService;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.card.model.Card;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.repository.CardRepository;
+import rs.ac.uns.sep.team15.bank.crypto.service.CvvService;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
+import rs.ac.uns.sep.team15.bank.issuing.service.CardIssuingService;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 
 @Component

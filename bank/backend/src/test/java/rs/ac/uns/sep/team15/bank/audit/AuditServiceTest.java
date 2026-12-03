@@ -13,13 +13,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditEvent;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditActor;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class AuditServiceTest {
 
-    @Autowired AuditService audit;
-    @Autowired AuditEventRepository repository;
+    @Autowired
+    AuditService audit;
+    @Autowired
+    AuditEventRepository repository;
     @Autowired PlatformTransactionManager transactionManager;
 
     private String resource() {

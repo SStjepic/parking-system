@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.FixedRateProvider;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.FxProperties;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.RateQuote;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.FixedRateProvider;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.config.FxProperties;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.RateQuote;
 
 class FixedRateProviderTest {
 

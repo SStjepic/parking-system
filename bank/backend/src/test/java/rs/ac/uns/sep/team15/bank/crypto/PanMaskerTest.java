@@ -3,6 +3,7 @@ package rs.ac.uns.sep.team15.bank.crypto;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.crypto.service.PanMasker;
 
 class PanMaskerTest {
 

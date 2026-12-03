@@ -20,7 +20,11 @@ import org.springframework.test.context.ActiveProfiles;
 
 import rs.ac.uns.sep.team15.bank.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.bank.common.exception.ServiceUnavailableException;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.*;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.config.FxProperties;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.model.ExchangeRate;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.repository.ExchangeRateRepository;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.service.Conversion;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.service.CurrencyConversionService;
 
 @SpringBootTest
 @ActiveProfiles("test")

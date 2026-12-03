@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.auth.signature.PspSignature;
 
 class PspSignatureTest {
 

@@ -19,8 +19,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.NbsExchangeRateProvider;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.RateQuote;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.NbsExchangeRateProvider;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.RateQuote;
 
 public class NbsExchangeRateProviderTest {
     private static final String URL = "http://test.local/api/v1/rates/today";

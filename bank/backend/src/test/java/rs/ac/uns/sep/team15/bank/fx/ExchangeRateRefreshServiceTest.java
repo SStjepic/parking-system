@@ -19,7 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import rs.ac.uns.sep.team15.bank.foreign.exchange.*;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.config.FxProperties;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.model.ExchangeRate;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.ExchangeRateProvider;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.provider.RateQuote;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.repository.ExchangeRateRepository;
+import rs.ac.uns.sep.team15.bank.foreign.exchange.service.ExchangeRateRefreshService;
 
 @SpringBootTest
 @ActiveProfiles("test")

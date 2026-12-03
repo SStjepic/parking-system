@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import rs.ac.uns.sep.team15.bank.common.exception.ConflictException;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
 
 class BankTransactionStatusTest {
 

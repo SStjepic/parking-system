@@ -23,18 +23,18 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.auth.PspSignature;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionPurpose;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
-import rs.ac.uns.sep.team15.bank.customer.TaxIdValidator;
-import rs.ac.uns.sep.team15.bank.issuing.AccountNumberGenerator;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.auth.signature.PspSignature;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -3,6 +3,8 @@ package rs.ac.uns.sep.team15.bank.card;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardBrandDetector;
 
 class CardBrandDetectorTest {
 

@@ -11,7 +11,8 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
 
-import rs.ac.uns.sep.team15.bank.card.CardExpiry;
+import rs.ac.uns.sep.team15.bank.card.validation.CardExpiry;
+import rs.ac.uns.sep.team15.bank.issuing.generator.CardExpiryGenerator;
 
 class CardExpiryGeneratorTest {
 

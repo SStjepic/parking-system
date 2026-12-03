@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.card.validation.CardHolderName;
 
 class CardHolderNameTest {
 

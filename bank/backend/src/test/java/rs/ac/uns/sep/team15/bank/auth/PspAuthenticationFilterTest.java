@@ -28,19 +28,22 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 
 import jakarta.servlet.FilterChain;
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditAction;
-import rs.ac.uns.sep.team15.bank.audit.AuditEventRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditService;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionPurpose;
-import rs.ac.uns.sep.team15.bank.crypto.EncryptionService;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
-import rs.ac.uns.sep.team15.bank.issuing.AccountNumberGenerator;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.auth.filter.PspAuthenticationFilter;
+import rs.ac.uns.sep.team15.bank.auth.model.PspPrincipal;
+import rs.ac.uns.sep.team15.bank.auth.signature.PspSignature;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 @SpringBootTest
 @ActiveProfiles("test")

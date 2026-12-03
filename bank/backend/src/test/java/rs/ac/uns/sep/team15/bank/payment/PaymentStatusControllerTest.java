@@ -18,8 +18,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import rs.ac.uns.sep.team15.bank.auth.PspSignature;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
+import rs.ac.uns.sep.team15.bank.auth.signature.PspSignature;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 
 @SpringBootTest
 @AutoConfigureMockMvc

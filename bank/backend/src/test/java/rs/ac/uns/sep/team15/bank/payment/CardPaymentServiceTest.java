@@ -23,19 +23,27 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditAction;
-import rs.ac.uns.sep.team15.bank.audit.AuditEventRepository;
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.card.CardInput;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInput;
 import rs.ac.uns.sep.team15.bank.common.exception.GoneException;
 import rs.ac.uns.sep.team15.bank.common.exception.NotFoundException;
 import rs.ac.uns.sep.team15.bank.common.exception.ValidationFailedException;
-import rs.ac.uns.sep.team15.bank.issuing.IssuedCard;
-import rs.ac.uns.sep.team15.bank.issuing.PanGenerator;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
+import rs.ac.uns.sep.team15.bank.issuing.service.IssuedCard;
+import rs.ac.uns.sep.team15.bank.issuing.generator.PanGenerator;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.payment.PaymentFixtures.Buyer;
+import rs.ac.uns.sep.team15.bank.payment.dto.CardPaymentResult;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentResponse;
+import rs.ac.uns.sep.team15.bank.payment.dto.PaymentFormView;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
+import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
+import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
+import rs.ac.uns.sep.team15.bank.payment.service.CardPaymentService;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -43,9 +51,11 @@ class CardPaymentServiceTest {
 
     private static final String HOLDER = "Petar Petrovic";
 
-    @Autowired CardPaymentService service;
+    @Autowired
+    CardPaymentService service;
     @Autowired PaymentFixtures fixtures;
-    @Autowired BankTransactionRepository transactions;
+    @Autowired
+    BankTransactionRepository transactions;
     @Autowired AccountRepository accounts;
     @Autowired AuditEventRepository audit;
 

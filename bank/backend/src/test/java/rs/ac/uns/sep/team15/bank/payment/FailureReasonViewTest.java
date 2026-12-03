@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
+import rs.ac.uns.sep.team15.bank.payment.service.FailureReasonView;
 
 class FailureReasonViewTest {
 

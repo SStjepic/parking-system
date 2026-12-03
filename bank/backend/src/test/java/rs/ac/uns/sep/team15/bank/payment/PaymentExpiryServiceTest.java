@@ -24,14 +24,21 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import rs.ac.uns.sep.team15.bank.audit.AuditAction;
-import rs.ac.uns.sep.team15.bank.audit.AuditEventRepository;
-import rs.ac.uns.sep.team15.bank.audit.AuditService;
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.card.CardInput;
+import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
+import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInput;
 import rs.ac.uns.sep.team15.bank.common.exception.GoneException;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.payment.PaymentFixtures.Buyer;
+import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentResponse;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
+import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
+import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
+import rs.ac.uns.sep.team15.bank.payment.service.CardPaymentService;
+import rs.ac.uns.sep.team15.bank.payment.service.PaymentExpiryService;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -40,10 +47,12 @@ class PaymentExpiryServiceTest {
     private static final String HOLDER = "Petar Petrovic";
 
     @Autowired PaymentFixtures fixtures;
-    @Autowired BankTransactionRepository transactions;
+    @Autowired
+    BankTransactionRepository transactions;
     @Autowired AuditEventRepository audit;
     @Autowired AuditService auditService;
-    @Autowired CardPaymentService cardPayments;
+    @Autowired
+    CardPaymentService cardPayments;
     @Autowired PlatformTransactionManager transactionManager;
 
     private Merchant psp;

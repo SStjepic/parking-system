@@ -13,18 +13,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
-import rs.ac.uns.sep.team15.bank.account.Account;
-import rs.ac.uns.sep.team15.bank.account.AccountRepository;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomer;
-import rs.ac.uns.sep.team15.bank.customer.BankCustomerRepository;
-import rs.ac.uns.sep.team15.bank.customer.CustomerType;
-import rs.ac.uns.sep.team15.bank.merchant.Merchant;
-import rs.ac.uns.sep.team15.bank.merchant.MerchantRepository;
-import rs.ac.uns.sep.team15.bank.payment.BankPaymentMethod;
-import rs.ac.uns.sep.team15.bank.payment.BankTransaction;
-import rs.ac.uns.sep.team15.bank.payment.BankTransactionRepository;
-import rs.ac.uns.sep.team15.bank.payment.BankTransactionStatus;
-import rs.ac.uns.sep.team15.bank.payment.FailureReason;
+import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.payment.model.BankPaymentMethod;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
+import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
 
 @SpringBootTest
 @ActiveProfiles("test")

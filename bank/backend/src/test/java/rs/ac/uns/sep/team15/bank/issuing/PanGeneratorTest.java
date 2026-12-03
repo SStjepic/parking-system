@@ -8,10 +8,11 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
-import rs.ac.uns.sep.team15.bank.card.CardBrand;
-import rs.ac.uns.sep.team15.bank.card.CardBrandDetector;
-import rs.ac.uns.sep.team15.bank.card.CardInputValidator;
-import rs.ac.uns.sep.team15.bank.card.LuhnUtil;
+import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardBrandDetector;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInputValidator;
+import rs.ac.uns.sep.team15.bank.card.validation.LuhnUtil;
+import rs.ac.uns.sep.team15.bank.issuing.generator.PanGenerator;
 
 class PanGeneratorTest {
 

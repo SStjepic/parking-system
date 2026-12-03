@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.bank.crypto.config.CryptoProperties;
+import rs.ac.uns.sep.team15.bank.crypto.service.PanHashService;
 
 class PanHashServiceTest {
 
