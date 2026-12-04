@@ -27,6 +27,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
 import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.callback.repository.CallbackOutboxRepository;
+import rs.ac.uns.sep.team15.bank.callback.service.CallbackOutboxService;
 import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
 import rs.ac.uns.sep.team15.bank.card.validation.CardInput;
 import rs.ac.uns.sep.team15.bank.common.exception.GoneException;
@@ -55,6 +57,11 @@ class PaymentExpiryServiceTest {
     CardPaymentService cardPayments;
     @Autowired PlatformTransactionManager transactionManager;
 
+    @Autowired
+    CallbackOutboxService callbacks;
+    @Autowired
+    CallbackOutboxRepository outbox;
+
     private Merchant psp;
     private String sellerTaxId;
     private Instant start;
@@ -68,7 +75,7 @@ class PaymentExpiryServiceTest {
 
     /** The job as it would run at the given moment. Forms live 10 minutes, abandoned attempts are closed after 5. */
     private PaymentExpiryService jobAt(Instant now) {
-        return new PaymentExpiryService(transactions, auditService, Clock.fixed(now, ZoneOffset.UTC),
+        return new PaymentExpiryService(transactions, auditService, callbacks, Clock.fixed(now, ZoneOffset.UTC),
                 transactionManager, 5, 1000);
     }
 
@@ -189,5 +196,32 @@ class PaymentExpiryServiceTest {
             assertEquals(BankTransactionStatus.EXPIRED, transaction.getStatus());
             assertEquals(1, events(transaction, AuditAction.PAYMENT_EXPIRED));
         }
+    }
+
+    @Test
+    void anExpiredFormIsReportedToThePspExactlyOnce() {
+        InitPaymentResponse payment = payment();
+        PaymentExpiryService job = jobAt(start.plus(Duration.ofMinutes(11)));
+        job.run();
+        job.run();
+
+        var events = outbox.findByTransactionIdOrderByCreatedAtAsc(stored(payment.paymentId()).getId());
+        assertEquals(1, events.size());
+        assertTrue(events.get(0).getPayload().contains("\"status\":\"EXPIRED\""));
+        assertTrue(events.get(0).getPayload().contains("\"failureReason\":\"FORM_EXPIRED\""));
+    }
+
+    @Test
+    void anAbandonedAttemptIsReportedAsFailed() {
+        InitPaymentResponse payment = payment();
+        BankTransaction transaction = stored(payment.paymentId());
+        new TransactionTemplate(transactionManager).execute(status ->
+                transactions.claimAttempt(transaction.getId(), Instant.now(), BankTransactionStatus.CREATED));
+
+        jobAt(start.plus(Duration.ofMinutes(6))).run();
+
+        var events = outbox.findByTransactionIdOrderByCreatedAtAsc(transaction.getId());
+        assertEquals(1, events.size());
+        assertTrue(events.get(0).getPayload().contains("\"status\":\"FAILED\""));
     }
 }

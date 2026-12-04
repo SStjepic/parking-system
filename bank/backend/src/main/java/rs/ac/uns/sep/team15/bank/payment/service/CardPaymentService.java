@@ -22,6 +22,7 @@ import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
 import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditActor;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.callback.service.CallbackOutboxService;
 import rs.ac.uns.sep.team15.bank.card.model.Card;
 import rs.ac.uns.sep.team15.bank.card.validation.CardExpiry;
 import rs.ac.uns.sep.team15.bank.card.validation.CardHolderName;
@@ -58,10 +59,11 @@ public class CardPaymentService {
     private final AuditService audit;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final CallbackOutboxService callbacks;
 
     public CardPaymentService(BankTransactionRepository transactions, CardRepository cards,
                               AccountRepository accounts, PanHashService panHashService, CvvService cvvService,
-                              AuditService audit, Clock clock, PlatformTransactionManager transactionManager) {
+                              AuditService audit,CallbackOutboxService callbacks, Clock clock, PlatformTransactionManager transactionManager) {
         this.transactions = transactions;
         this.cards = cards;
         this.accounts = accounts;
@@ -70,6 +72,7 @@ public class CardPaymentService {
         this.audit = audit;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
+        this.callbacks = callbacks;
     }
 
     public PaymentFormView describe(String paymentId) {
@@ -179,6 +182,7 @@ public class CardPaymentService {
             audit.record(AuditActor.anonymous(), AuditAction.PAYMENT_FAILED, id.toString());
         }
         transactions.save(transaction);
+        callbacks.enqueue(transaction);
         return result(transaction, failure);
     }
 
@@ -202,6 +206,7 @@ public class CardPaymentService {
                     transaction.setFailureReason(FailureReason.INTERNAL_ERROR);
                     transaction.changeStatus(BankTransactionStatus.FAILED);
                     transactions.save(transaction);
+                    callbacks.enqueue(transaction);
                     audit.record(AuditActor.system(), AuditAction.PAYMENT_FAILED, id.toString());
                 }
             }));

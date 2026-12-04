@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditActor;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.callback.service.CallbackOutboxService;
 import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
 import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
 import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
@@ -36,8 +37,10 @@ public class PaymentExpiryService {
     private final TransactionTemplate tx;
     private final Duration abandonedGrace;
     private final int batchSize;
+    private final CallbackOutboxService callbacks;
 
-    public PaymentExpiryService(BankTransactionRepository transactions, AuditService audit, Clock clock,
+    public PaymentExpiryService(BankTransactionRepository transactions, AuditService audit,CallbackOutboxService callbacks,
+                                Clock clock,
                                 PlatformTransactionManager transactionManager,
                                 @Value("${app.payment.abandoned-attempt-grace-minutes}") long graceMinutes,
                                 @Value("${app.payment.expiry-batch-size}") int batchSize) {
@@ -50,6 +53,7 @@ public class PaymentExpiryService {
         this.tx = new TransactionTemplate(transactionManager);
         this.abandonedGrace = Duration.ofMinutes(graceMinutes);
         this.batchSize = batchSize;
+        this.callbacks = callbacks;
     }
 
     public Result run() {
@@ -67,6 +71,7 @@ public class PaymentExpiryService {
                             FailureReason.FORM_EXPIRED);
                     if (updated == 1) {
                         audit.record(AuditActor.system(), AuditAction.PAYMENT_EXPIRED, id.toString());
+                        callbacks.enqueue(transactions.findById(id).orElseThrow());
                     }
                     return updated;
                 });
@@ -91,6 +96,7 @@ public class PaymentExpiryService {
                             BankTransactionStatus.FAILED, FailureReason.INTERNAL_ERROR);
                     if (updated == 1) {
                         audit.record(AuditActor.system(), AuditAction.PAYMENT_FAILED, id.toString());
+                        callbacks.enqueue(transactions.findById(id).orElseThrow());
                     }
                     return updated;
                 });
