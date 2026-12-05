@@ -18,10 +18,11 @@ The PSP is merchant-agnostic: the parking system is just one client, and any web
 
 1. The user picks a zone, vehicle and duration. The parking system validates the zone rules, computes the price and creates a `ParkingOrder` (`CREATED`) with a random `merchantOrderId`.
 2. The parking system calls the PSP to initialize a transaction, authenticated with its API key. The PSP validates the request, creates a `Transaction` (`CREATED`) and returns a URL to its payment-method selection page.
-3. The user is redirected to the PSP and chooses one of the methods the merchant subscribed to. The PSP creates a `PaymentAttempt` and hands off to the method (bank form, QR code, PayPal, crypto address).
-4. The PSP learns the final status (bank callback, PayPal capture, chain confirmation, polling) and notifies the parking system through a signed webhook with retries.
-5. The parking system verifies the signature, amount and currency, then activates or extends the session, or marks the order as failed. The user is redirected to the parking system's success, failed or error page.
-6. If payment succeeded but the session can't be activated or extended, the parking system requests a refund through the same payment method.
+3. The user is redirected to the PSP and chooses one of the methods the merchant subscribed to. The PSP creates a `PaymentAttempt` and hands off to the method (bank form, QR code, PayPal, crypto address). For card, the PSP initializes a bank transaction using a timestamped HMAC request; the bank returns a one-time payment URL and locks the RSD amount.
+4. The bank receives the card data directly, validates it and reserves the payer's account balance. The PSP can query the bank status or receive a signed, retrying callback from the bank.
+5. The PSP learns the final status (bank callback, PayPal capture, chain confirmation, polling) and notifies the parking system through a signed webhook with retries.
+6. The parking system verifies the signature, amount and currency, then activates or extends the session, or marks the order as failed. The user is redirected to the parking system's success, failed or error page.
+7. If payment succeeded but the session can't be activated or extended, the parking system requests a refund through the same payment method.
 
 The redirect in step 5 is a convenience only. State changes are driven by the webhook, and by the status query once one exists (see [open questions](open-questions.md)).
 
@@ -41,5 +42,6 @@ See [ADR 0001](decisions/0001-business-identifiers-between-systems.md).
 | Browser → any backend | Nobody. All input is hostile. | Auth, ownership checks, validation, server-side prices |
 | Parking → PSP | Authenticated merchant | API key (stored hashed), idempotency key, amount fixed at init |
 | PSP → Parking (webhook) | Only signed messages | Signature verification, amount/currency check, idempotent processing |
-| PSP → Bank | Authenticated PSP | HMAC or certificates, merchant ID validation |
-| Bank card form | Only the bank sees card data | One-time payment URL with a TTL, Luhn check, CVV never stored |
+| PSP → Bank | Authenticated PSP merchant | Timestamped HMAC-SHA256, 5-minute freshness window, merchant-scoped records; [ADR 0015](decisions/0015-timestamped-hmac-for-psp-bank.md) |
+| Bank → PSP (callback) | Signed bank event | HMAC-SHA256, timestamp and event ID; transactional outbox retries ([contract](api/bank-psp.md)) |
+| Bank card form | Only the bank sees card data | One-time payment URL with a TTL, card validation and atomic reservation; CVV is not stored ([ADR 0006](decisions/0006-card-data-storage.md)) |
