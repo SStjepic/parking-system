@@ -15,10 +15,13 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import rs.ac.uns.sep.team15.parkingsystem.common.dto.ErrorResponse;
+import rs.ac.uns.sep.team15.parkingsystem.common.dto.PriceChangedResponse;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.NotFoundException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.PriceChangedException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.ServiceUnavailableException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.UnauthorizedException;
 
 @Slf4j
@@ -46,6 +49,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(409, exception.getMessage()));
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<PriceChangedResponse> handlePriceChanged(PriceChangedException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new PriceChangedResponse(409, exception.getMessage(), Map.of(), exception.getPrice()));
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException exception) {
+        log.warn("Service unavailable: {}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse(503, "Payment service unavailable, try again"));
     }
 
     @ExceptionHandler({InternalServerErrorException.class, Exception.class})

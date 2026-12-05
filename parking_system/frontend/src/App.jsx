@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext.js";
 import { AuthProvider } from "./auth/AuthProvider.jsx";
 import { Layout } from "./components/Layout.jsx";
 import { GuestOnly, RequireAuth } from "./components/RequireAuth.jsx";
+import { CheckoutPage } from "./pages/CheckoutPage.jsx";
 import { HomePage } from "./pages/HomePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { RegisterPage } from "./pages/RegisterPage.jsx";
@@ -24,6 +25,7 @@ function AppRoutes() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="/zones" element={<ZonesPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/vehicles" element={<VehiclesPage />} />
         </Route>
       </Route>

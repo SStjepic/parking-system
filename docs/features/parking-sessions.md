@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** In progress (F1 authentication, F2 vehicles and F3 zones, tariffs and pricing done)
+- **Status:** In progress (F1 authentication, F2 vehicles, F3 zones, tariffs and pricing, and F4 checkout done)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -58,9 +58,12 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 | --- | --- |
 | `ParkingZone` | Remove `currency`. `minDurationMin`/`maxDurationMin` are multiples of 60. Add `chargingDays` (comma list of `DayOfWeek` names, e.g. `MONDAY,SATURDAY`). `extensionAllowed` and `maxExtensions` must agree (`maxExtensions = 0` exactly when extensions are not allowed). |
 | `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable. `daysOfWeek` is required (same encoding as `chargingDays`). |
-| `ParkingOrder` | Add `userId` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `version`, `merchantTimestamp`, `updatedAt`, `paidAt`. `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT` and `CANCELLED`. |
-| `ParkingSession` | Unchanged (`startTime`/`endTime` stay null until activation) |
+| `ParkingOrder` | Add `user` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `durationMin` (the order owns the bought time, so an extension order has its own), `version`, `updatedAt`. `merchantOrderId` is a random UUID separate from the ID. No `merchantTimestamp` column: the PSP gets `createdAt`, truncated to milliseconds so every retry sends the stored value. `paidAt` and `globalTransactionId` come with the webhook (F5). `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`. |
+| `ParkingSession` | Add `user` and `version`. No `durationMin` (on the order). `startTime`/`endTime` stay null until activation, enforced by a `CHECK`. |
+| `StatusHistory` | `entityType` (`SESSION`/`ORDER`) + `entityId` instead of two FKs. `oldStatus` is null on the creation row. `actor` is the user whose request caused the change (checkout, and the PSP acknowledgement during it), `null` for system changes (webhook, jobs). `reason` says what triggered it. |
 | `Vehicle` | `deleted` is a plain column filtered in the repository |
+
+In Java, references inside the parking DB are lazy `@ManyToOne` associations (`ParkingSession.user`/`vehicle`/`zone`, `ParkingOrder.user`/`session`, `StatusHistory.actor`). Reading only `getId()` on one doesn't load the row. `Vehicle.userId` and `AuditEvent.actorUserId` (F1, F2) are still plain IDs, and `StatusHistory.entityId` stays a plain ID because it points to a session or an order. Status changes are entity methods named for the event (`ParkingOrder.acknowledge`; F5 adds activation and failure): each checks the ADR 0010 transition, sets the fields that belong to the new state and returns the `StatusHistory` row, which the service saves in the same transaction. No public setter or generic `changeStatus` exists.
 
 The diagram still needs re-exporting with these changes.
 
@@ -113,7 +116,7 @@ What parking relies on:
 
 ## Configuration
 
-Planned env vars (none exist yet). Secrets go in the root `.env` (gitignored), which Compose reads; parking must start without them.
+Secrets go in the root `.env` (gitignored, see `.env.example`), which Compose reads. Parking starts without them. `PSP_API_KEY` and `PSP_BASE_URL` exist since F4, `PSP_WEBHOOK_SECRET` comes with F5.
 
 | Var | Default | Notes |
 | --- | --- | --- |
@@ -174,7 +177,40 @@ curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/js
   -d '{"zoneId":"a0000000-0000-4000-8000-000000000003","durationMin":120}' $B/quotes
 ```
 
+## Checkout (built, F4)
+
+`POST /api/sessions` (login + CSRF):
+
+```json
+{"zoneId": "…", "vehicleId": "…", "durationMin": 120,
+ "expectedPrice": {"amount": "200.00", "currency": "RSD"}, "idempotencyKey": "<UUID from the client>"}
+```
+
+→ **200** `{sessionId, merchantOrderId, orderStatus, paymentUrl}`, for a new and a repeated request alike. `paymentUrl` is set only while the order is `PENDING_PAYMENT` and the PSP returned one. Otherwise it is `null` and `orderStatus` says why (a closed order replayed, or a webhook got there first).
+
+- **Order of checks**, in one transaction: zone active (404 `"Zone not found"`), the zone's duration range (400), the vehicle is the caller's and not deleted (404 `"Vehicle not found"`, row locked `FOR UPDATE`; Hibernate issues `FOR NO KEY UPDATE` on PostgreSQL), no active session for the vehicle (`ACTIVE` and `end_time > now`, 409 `"This vehicle already has an active parking session"`), price (400 whole hours / free), price equals `expectedPrice` in amount and currency. Then it saves the session (`PENDING_PAYMENT`), the order (`CREATED`) and two `status_history` rows, and commits.
+- **Price changed:** 409 with the normal error body plus `price` (the current price). Nothing is saved, so the same key can be sent again with the new price. Other 409s have no `price`.
+- **PSP call** outside any transaction ([Parking → PSP](../api/parking-psp.md)). Then a second transaction locks the order and moves it `CREATED → PENDING_PAYMENT` with the `pspTransactionId`.
+  - Timeout, connection error, 5xx or 429: **503** `"Payment service unavailable, try again"`. The order stays `CREATED`. A retry with the same key reuses it, with the same `merchantOrderId`, amount and `merchantTimestamp`.
+  - Any other PSP status, a response that doesn't match the order (`merchantOrderId`, amount, currency, unknown status, a `paymentUrl` that isn't absolute `http(s)`), or a missing `PSP_API_KEY`: generic **500**, ERROR log with the order ID. The order stays `CREATED`, and the TTL job cancels it (F6).
+- **Same key again** (ADR 0009): the stored order is reused if zone, vehicle and duration match, else 409 `"This checkout was already started with different details"`. `expectedPrice` and the zone, vehicle and price rules aren't rechecked, so a retry after a tariff boundary still gets the stored price. A closed order (`PAID`, `FAILED`, `CANCELLED`, `REFUND_*`) returns its state without calling the PSP. Concurrent requests with one key: the vehicle lock and the unique `(user_id, idempotency_key)` give one order.
+- **Frontend** `/checkout` (header "Park"): zone, vehicle and hours selects, live quote with its tariff window. A new key on every change, and on "Start over" after a closed order. The same key after a 409 price change and after a 503. Pay is disabled while a request runs and while there is no valid quote.
+
+### How to try it locally
+
+1. Without a PSP: `docker compose --profile parking up --build --wait`, log in, add a vehicle, open **Park** and pay. With no `PSP_API_KEY` you get a generic error (500). With a key in the root `.env` and the PSP not running, you get "Payment service unavailable" (503). In both cases the order stays `CREATED`.
+2. With a PSP: the real merchant API is student 1's. Until it exists, checkout ends at the 503 above.
+3. Orders and history:
+
+   ```sh
+   docker compose exec parking-db psql -U postgres -d parking_system \
+     -c 'select status, merchant_order_id, psp_transaction_id, amount, currency, created_at from parking_orders order by created_at;' \
+     -c 'select entity_type, old_status, new_status, reason, changed_at from status_history order by changed_at;'
+   ```
+
 ## Tests
+
+Built (F4), in subpackages that mirror `session/{model,repository,service,controller}` and `payment/client`: `session/model/OrderStatusTests` and `SessionStatusTests` (every allowed and rejected transition against the ADR 0010 table), `session/model/ParkingOrderTests` (creation rows, `acknowledge` sets the transaction ID and status together and returns the row, an illegal transition changes nothing), `payment/client/PspClientTests` (`@RestClientTest` + `MockRestServiceServer`: exact four-field body, bearer header, unknown response fields ignored, timeout/connection error/5xx/429 → 503, other statuses and redirects → 500, broken responses, missing key without an HTTP call, the key never in logs or messages), `session/controller/CheckoutControllerTests` (`@MockitoBean PspClient`; AC4.1–4.15: rule violations save nothing and don't call the PSP, 409 price body, active/expired/pending sessions, same-key reuse, key reused with other details, other user's key, closed-order replay, tariff boundary retry, 503 keeps the order, no transaction during the PSP call, status history, a different `pspTransactionId` on retry), `session/service/CheckoutConcurrencyTests` (8 threads with one key → one order and one acknowledgement; 8 keys for one vehicle → 8 orders), `WebSetupTests` (503 and 409-with-price bodies, H2 `LOCK_TIMEOUT`), `ParkingsystemApplicationTests` (starts without `PSP_API_KEY`). `support/TestSessions` puts sessions and orders into states F4 can't reach yet, through JDBC; `support/TestVehicles` creates a vehicle, `support/TestPsp` builds the mocked PSP answer.
 
 Built (F3): `common/MoneyTests` (scale check and padding, unknown currencies, nulls, exact multiplication), `zone/PricingServiceTests` (whole hours, charging hours boundaries, missing and overlapping tariffs, inclusive validity dates, tariff at start across 18:00, DST with hardcoded UTC instants), `zone/ParkingZoneTests` (duration range and messages), `zone/DaysOfWeekConverterTests`, `zone/ZoneSeedTests` (every charging hour of every seeded zone has exactly one tariff), `zone/ZoneControllerTests` (response shape incl. string amounts, inactive and unknown zones, 401), `zone/QuoteControllerTests` (price from the injected clock, tariff boundary, nothing saved, rule violations, validation, 404, generic 500 for a misconfigured zone, 401, CSRF).
 
@@ -184,6 +220,4 @@ Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, 
 
 Planned:
 
-- Unit tests for the status state machines
-- MockMvc tests for auth, ownership (another user's IDs return 404), checkout (409 price change, 503 when the PSP is down, idempotent retries), webhook (bad signature, wrong amount, duplicates, success after cancellation) and the jobs with a fixed `Clock`
-- PSP calls stubbed at the HTTP boundary
+- MockMvc tests for the webhook (bad signature, wrong amount, duplicates, success after cancellation) and the jobs with a fixed `Clock`
