@@ -1,5 +1,6 @@
 package rs.ac.uns.sep.team15.bank.config;
 
+import java.time.Clock;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -7,20 +8,55 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
+import rs.ac.uns.sep.team15.bank.auth.filter.JsonErrorWriter;
+import rs.ac.uns.sep.team15.bank.auth.filter.PspAuthenticationFilter;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            MerchantRepository merchants,
+            EncryptionService encryption,
+            AuditService audit,
+            Clock clock,
+            @Value("${app.psp-auth.tolerance-seconds}") long toleranceSeconds,
+            @Value("${app.psp-auth.max-body-bytes}") int maxBodyBytes) throws Exception {
+
+        PspAuthenticationFilter pspFilter =
+                new PspAuthenticationFilter(merchants, encryption, audit, clock, toleranceSeconds, maxBodyBytes);
+
         return http
                 .cors(cors -> {})
                 .csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(h -> h
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31_536_000))
+                        .frameOptions(f -> f.deny()))
+                .addFilterBefore(pspFilter, AuthorizationFilter.class)
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+                        .requestMatchers("/api/bank/pay/**").permitAll()
+                        .requestMatchers("/api/bank/payments", "/api/bank/payments/**").hasRole("PSP")
+                        .anyRequest().denyAll())
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((request, response, ex) ->
+                                JsonErrorWriter.write(response, 401, "Unauthorized"))
+                        .accessDeniedHandler((request, response, ex) ->
+                                JsonErrorWriter.write(response, 403, "Forbidden")))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
@@ -32,11 +68,11 @@ public class SecurityConfig {
             @Value("${app.cors.allowed-origins}") List<String> allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins);
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration);
+        source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }
 }
