@@ -71,11 +71,11 @@ public class PaymentStatusService {
                     .orElseThrow(() -> new NotFoundException(NOT_FOUND));
             audit.record(AuditActor.merchant(principal.merchantId()), AuditAction.PAYMENT_STATUS_QUERIED,
                     transaction.getId().toString());
-            return respond(principal.merchantId(), transaction, now);
+            return toResponse(principal.merchantId(), transaction, now);
         });
     }
 
-    private PaymentStatusResponse respond(String merchantId, BankTransaction transaction, Instant now) {
+    public PaymentStatusResponse toResponse(String merchantId, BankTransaction transaction, Instant now) {
         boolean lapsed = transaction.getStatus() == BankTransactionStatus.CREATED
                 && !transaction.isUsed()
                 && !transaction.getExpiresAt().isAfter(now);

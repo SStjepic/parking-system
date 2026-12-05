@@ -23,4 +23,10 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Query("update Account a set a.reservedBalance = a.reservedBalance + :amount, a.version = a.version + 1 "
             + "where a.id = :id and a.currency = 'RSD' and a.balance - a.reservedBalance >= :amount")
     int reserve(@Param("id") UUID id, @Param("amount") BigDecimal amount);
+
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Account a set a.reservedBalance = a.reservedBalance - :amount, a.version = a.version + 1 "
+            + "where a.id = :id and a.reservedBalance >= :amount")
+    int release(@Param("id") UUID id, @Param("amount") BigDecimal amount);
 }

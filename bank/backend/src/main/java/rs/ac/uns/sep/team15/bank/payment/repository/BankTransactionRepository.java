@@ -53,4 +53,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     int failAbandonedOne(@Param("id") UUID id, @Param("now") Instant now, @Param("cutoff") Instant cutoff,
                          @Param("created") BankTransactionStatus created, @Param("failed") BankTransactionStatus failed,
                          @Param("reason") FailureReason reason);
+
+    Optional<BankTransaction> findByMerchantIdAndGlobalTransactionId(UUID merchantId, String globalTransactionId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update BankTransaction t set t.status = :reversed, t.version = t.version + 1, t.updatedAt = :now "
+            + "where t.id = :id and t.status = :reserved")
+    int reverseOne(@Param("id") UUID id, @Param("now") Instant now, @Param("reserved") BankTransactionStatus reserved,
+                   @Param("reversed") BankTransactionStatus reversed);
 }
