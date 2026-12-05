@@ -79,11 +79,15 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0012: Time handling in the parking system](decisions/0012-time-handling.md)
 - [0013: Authentication by client type](decisions/0013-authentication-by-client-type.md) (Proposed)
 - [0014: PCI DSS scope per system](decisions/0014-pci-dss-scope-per-system.md) (Proposed)
+- [0015: Authenticate PSP–Bank calls with timestamped HMAC](decisions/0015-timestamped-hmac-for-psp-bank.md) (Proposed)
 
 ### API contracts
 
-None yet. Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
+- [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
+- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
+- Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
 
 ### Features
 
 - [Parking sessions](features/parking-sessions.md) (student 3)
+- [Bank card payments](features/bank-card-payment.md) (student 2)
