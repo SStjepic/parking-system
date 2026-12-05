@@ -138,11 +138,3 @@ docker compose run --rm --no-deps payment-processor-backend mvn -B test
 
 Tests use an isolated H2 database and Flyway; normal startup uses PostgreSQL.
 
-With the full stack running, `node scripts/verify-dev.mjs` verifies all published
-frontend/backend URLs, Vite API proxies, and real HMR WebSocket updates. It creates
-and removes a temporary source module in each frontend. On Linux, run it without
-installing Node on the host:
-
-```sh
-docker run --rm --network host --mount "type=bind,src=$PWD,dst=/workspace" --workdir /workspace node:24-alpine node scripts/verify-dev.mjs
-```
