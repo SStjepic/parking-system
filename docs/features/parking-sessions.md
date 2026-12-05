@@ -77,16 +77,16 @@ Four zones in `V4__zones_and_tariffs.sql` that together exercise the rules:
 
 Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed (`a0000000-…-00000000000N` for zones, `b0000000-…` for tariffs).
 
-## Assumed PSP contract
+## PSP contract
 
-The real contract (`docs/api/parking-psp.md`) is deferred. Parking implements against these assumptions and adapts when the contract is agreed:
+Parking implements [Parking → PSP](../api/parking-psp.md) (initialization) and [PSP → Parking](../api/psp-parking.md) (the signed payment status webhook and the return redirect), both Draft. Credentials and signing are in [ADR 0016](../decisions/0016-parking-psp-authentication.md). The status query and refunds aren't specified yet ([open questions](../open-questions.md)), so orders stop in `REFUND_PENDING` until then.
 
-| Call | Assumption |
-| --- | --- |
-| Init | `POST {PSP_BASE_URL}/api/transactions` with the API key in a header. Body: `merchantOrderId`, `amount`, `currency`, `merchantTimestamp`. Response: `pspTransactionId`, `paymentUrl`. Idempotent on `merchantOrderId` ([ADR 0003](../decisions/0003-idempotent-transaction-init.md)). The PSP stores the success, failed and error URLs per merchant. |
-| Webhook | `POST /api/payments/webhook`, HMAC-SHA256 signature over timestamp + body with a per-merchant secret, stale timestamps rejected. Body: `eventId`, `merchantOrderId`, `pspTransactionId`, `globalTransactionId`, `status` (`SUCCESS`, `FAILED`, `ERROR`, `EXPIRED`), `amount`, `currency`, `occurredAt`. Any 2xx means received, including duplicates. |
-| Guarantees | The PSP expires its own transactions and always sends a final status for every transaction it created, retrying until it's delivered ([ADR 0005](../decisions/0005-status-notifications-outbox.md)). |
-| Later | Status query (special case 5) and refund request |
+What parking relies on:
+
+- Initialization is idempotent on `merchantOrderId`, and the PSP never accepts a changed amount ([ADR 0003](../decisions/0003-idempotent-transaction-init.md)).
+- The PSP reaches a final status for every transaction it created (payment deadline at most 30 minutes after init, plus the chosen method's own finite limit) and delivers it by webhook, retrying for at least 24 hours ([ADR 0005](../decisions/0005-status-notifications-outbox.md)).
+- The webhook carries `occurredAt`, the PSP's success time, used to clamp `startTime` ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md)).
+- The PSP appends `merchantOrderId` to the success, failed and error URLs, so the return pages know which order to load.
 
 ## Edge cases and special cases
 
@@ -113,13 +113,15 @@ The real contract (`docs/api/parking-psp.md`) is deferred. Parking implements ag
 
 ## Configuration
 
-Planned env vars (none exist yet):
+Planned env vars (none exist yet). Secrets go in the root `.env` (gitignored), which Compose reads; parking must start without them.
 
 | Var | Default | Notes |
 | --- | --- | --- |
-| `PSP_BASE_URL` | `http://payment-processor-backend:8083` | |
-| `PSP_API_KEY` | none | Secret. Issued by the PSP. |
-| `PSP_WEBHOOK_SECRET` | none | Secret. Shared with the PSP. |
+| `PSP_BASE_URL` | `http://payment-processor-backend:8083` | Server-to-server base URL |
+| `PSP_API_KEY` | none | Secret, `psp_sk_…`. Issued by the PSP, sent as `Authorization: Bearer`. |
+| `PSP_WEBHOOK_SECRET` | none | Secret, `psp_whsec_…`. Issued by the PSP, verifies webhook signatures. |
+
+Configured in the PSP's client settings (not in parking): webhook URL `http://parking-backend:8082/api/payments/webhook`, and return URLs `http://localhost:5172/payment/success`, `/payment/failed` and `/payment/error`.
 
 ## Authentication (built, F1)
 
