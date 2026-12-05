@@ -8,6 +8,7 @@ import { HomePage } from "./pages/HomePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { RegisterPage } from "./pages/RegisterPage.jsx";
 import { VehiclesPage } from "./pages/VehiclesPage.jsx";
+import { ZonesPage } from "./pages/ZonesPage.jsx";
 
 function AppRoutes() {
   const { loading } = useAuth();
@@ -22,6 +23,7 @@ function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="/zones" element={<ZonesPage />} />
           <Route path="/vehicles" element={<VehiclesPage />} />
         </Route>
       </Route>
