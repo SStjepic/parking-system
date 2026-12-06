@@ -1,0 +1,21 @@
+const TONES = {
+  neutral: "border-slate-200 bg-white",
+  error: "border-red-200 bg-red-50",
+};
+
+export default function StatusMessage({
+  title,
+  text,
+  tone = "neutral",
+  live = "status",
+}) {
+  return (
+    <section
+      role={live === "alert" ? "alert" : "status"}
+      className={`rounded-lg border p-5 shadow-sm ${TONES[tone] ?? TONES.neutral}`}
+    >
+      <h1 className="text-lg font-semibold">{title}</h1>
+      {text ? <p className="mt-2 text-sm text-slate-600">{text}</p> : null}
+    </section>
+  );
+}

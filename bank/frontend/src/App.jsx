@@ -1,10 +1,15 @@
 import "./index.css";
+import Layout from "./components/Layout.jsx";
+import { parsePaymentId } from "./lib/route.js";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
+import PaymentPage from "./pages/PaymentPage.jsx";
 
-function App() {
+function App({ pathname }) {
+  const paymentId = parsePaymentId(pathname);
   return (
-    <section className="flex justify-center">
-      <h1 className="text-2xl">Bank</h1>
-    </section>
+    <Layout>
+      {paymentId ? <PaymentPage paymentId={paymentId} /> : <NotFoundPage />}
+    </Layout>
   );
 }
 
