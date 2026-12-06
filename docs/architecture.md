@@ -40,8 +40,8 @@ See [ADR 0001](decisions/0001-business-identifiers-between-systems.md).
 | Boundary | Who is trusted | Controls |
 | --- | --- | --- |
 | Browser → any backend | Nobody. All input is hostile. | Auth, ownership checks, validation, server-side prices |
-| Parking → PSP | Authenticated merchant | API key (stored hashed), idempotency key, amount fixed at init |
-| PSP → Parking (webhook) | Only signed messages | Signature verification, amount/currency check, idempotent processing |
+| Parking → PSP | Authenticated merchant | Bearer API key (stored as SHA-256 by the PSP), idempotency key, amount fixed at init; [contract](api/parking-psp.md), [ADR 0016](decisions/0016-parking-psp-authentication.md) |
+| PSP → Parking (webhook) | Only signed messages | Timestamped HMAC-SHA256, 5-minute freshness window, amount/currency check, idempotent on `eventId`; [contract](api/psp-parking.md) |
 | PSP → Bank | Authenticated PSP merchant | Timestamped HMAC-SHA256, 5-minute freshness window, merchant-scoped records; [ADR 0015](decisions/0015-timestamped-hmac-for-psp-bank.md) |
 | Bank → PSP (callback) | Signed bank event | HMAC-SHA256, timestamp and event ID; transactional outbox retries ([contract](api/bank-psp.md)) |
 | Bank card form | Only the bank sees card data | One-time payment URL with a TTL, card validation and atomic reservation; CVV is not stored ([ADR 0006](decisions/0006-card-data-storage.md)) |

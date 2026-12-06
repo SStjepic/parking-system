@@ -13,7 +13,7 @@ The three systems are independent but should keep structurally parallel scaffold
 
 | Caller | Mechanism |
 | --- | --- |
-| A person in a browser | Spring Security server session: `HttpOnly`, `SameSite=Lax` cookie (`Secure` once on HTTPS), CSRF protection with Spring Security's cookie-based token for SPAs, session ID changed on login, 15 min idle timeout, logout invalidates the session. |
+| A person in a browser | Spring Security server session: `HttpOnly`, `SameSite=Lax` cookie (`Secure` once on HTTPS), CSRF protection with Spring Security's cookie-based token for SPAs, session ID changed on login, 15 min idle timeout (parking: 60 min, its consumer accounts are outside req. 8 per [ADR 0014](0014-pci-dss-scope-per-system.md), and a user paying at the PSP for up to 30 min should come back logged in), logout invalidates the session. |
 | Another system | API key or HMAC signatures, no session (see AGENTS.md and the API contracts). |
 | A native app (bank mobile) | Tokens. Details are up to the bank owner. |
 | A buyer on a payment page (PSP method selection, bank card form) | No login. The one-time, time-limited URL is the credential. |

@@ -35,6 +35,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import rs.ac.uns.sep.team15.parkingsystem.audit.AuditAction;
 import rs.ac.uns.sep.team15.parkingsystem.audit.AuditService;
 import rs.ac.uns.sep.team15.parkingsystem.auth.AuthenticatedUser;
+import rs.ac.uns.sep.team15.parkingsystem.payment.controller.WebhookController;
 
 @Configuration
 public class SecurityConfig {
@@ -45,10 +46,13 @@ public class SecurityConfig {
                 .cors(cors -> {
                 })
                 // spa() sets the same cookie repository; it's set again so login can rotate the token through it.
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository)
+                        // The PSP authenticates with an HMAC signature, not a browser session.
+                        .ignoringRequestMatchers(WebhookController.PATH))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, WebhookController.PATH).permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
                 // Filter-chain failures never reach @RestControllerAdvice, so they get JSON here.

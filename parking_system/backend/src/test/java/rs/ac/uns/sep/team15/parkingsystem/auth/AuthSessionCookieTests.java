@@ -4,6 +4,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
+import rs.ac.uns.sep.team15.parkingsystem.payment.controller.WebhookController;
+import rs.ac.uns.sep.team15.parkingsystem.support.TestWebhooks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,7 +52,7 @@ class AuthSessionCookieTests {
         assertThat(sessionCookie).contains("HttpOnly").contains("SameSite=Lax");
         assertThat(cookies).doesNotContainKey("XSRF-TOKEN");
 
-        assertThat(send("GET", "/test/session-timeout", null).body()).isEqualTo("900");
+        assertThat(send("GET", "/test/session-timeout", null).body()).isEqualTo("3600");
         assertThat(send("GET", "/api/auth/me", null).statusCode()).isEqualTo(200);
         String oldSession = cookies.get("JSESSIONID");
 
@@ -59,6 +63,26 @@ class AuthSessionCookieTests {
         HttpResponse<String> me = send("GET", "/api/auth/me", null);
         assertThat(me.statusCode()).isEqualTo(401);
         assertThat(me.body()).contains("\"code\":401");
+    }
+
+    /** The PSP authenticates by HMAC: the webhook must not start a session (spa() still sets XSRF-TOKEN, harmless). */
+    @Test
+    void webhookStartsNoSession() throws Exception {
+        TestWebhooks.Event event = TestWebhooks.event(UUID.randomUUID(), "SUCCESS", "100.00", "2027-01-18T16:31:00Z");
+        byte[] body = event.json().getBytes(StandardCharsets.UTF_8);
+        String ts = String.valueOf(Instant.now().getEpochSecond());
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + WebhookController.PATH))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .header("Content-Type", "application/json")
+                .header("X-Event-Id", event.eventId())
+                .header("X-Timestamp", ts)
+                .header("X-Signature", TestWebhooks.sign(TestWebhooks.SECRET, ts, WebhookController.PATH, body))
+                .build();
+
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(404); // signature and body accepted on the real server
+        assertThat(response.headers().allValues("Set-Cookie")).noneMatch(cookie -> cookie.startsWith("JSESSIONID="));
     }
 
     private HttpResponse<String> send(String method, String path, String json) throws Exception {

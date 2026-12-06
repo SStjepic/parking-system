@@ -39,3 +39,14 @@ export function formatHours(minMinutes, maxMinutes) {
   const max = maxMinutes / 60;
   return min === max ? `${min} h` : `${min}–${max} h`;
 }
+
+const INSTANT_FORMAT = new Intl.DateTimeFormat("sr-RS", {
+  timeZone: "Europe/Belgrade",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+// Instants from the API are UTC; users see Belgrade time (ADR 0012).
+export function formatInstant(iso) {
+  return INSTANT_FORMAT.format(new Date(iso));
+}
