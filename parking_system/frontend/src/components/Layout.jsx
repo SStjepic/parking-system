@@ -31,6 +31,9 @@ export function Layout() {
           <NavLink to="/vehicles" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
             Vehicles
           </NavLink>
+          <NavLink to="/history" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
+            History
+          </NavLink>
           <span className="ml-auto text-sm text-slate-600">{user.email}</span>
           <button
             type="button"

@@ -122,6 +122,11 @@ public class ParkingOrder {
         return row;
     }
 
+    /** Nobody paid within the TTL (ADR 0010 § Abandoned payments): {@code CREATED -> CANCELLED}. */
+    public StatusHistory cancelAbandoned(String reason, Instant now) {
+        return changeStatus(OrderStatus.CANCELLED, reason, null, now);
+    }
+
     /** The money was received but can't be used (overlap, mismatch): {@code PAID -> REFUND_PENDING}. */
     public StatusHistory requireRefund(String reason, Instant now) {
         if (status != OrderStatus.PAID) {

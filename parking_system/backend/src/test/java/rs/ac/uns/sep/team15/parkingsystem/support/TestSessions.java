@@ -16,11 +16,13 @@ public final class TestSessions {
     private TestSessions() {
     }
 
-    public static void insertSession(JdbcTemplate jdbc, UUID userId, UUID vehicleId, UUID zoneId, String status,
+    public static UUID insertSession(JdbcTemplate jdbc, UUID userId, UUID vehicleId, UUID zoneId, String status,
                                      Instant start, Instant end) {
+        UUID id = UUID.randomUUID();
         jdbc.update("insert into parking_sessions (id, user_id, vehicle_id, zone_id, status, start_time, end_time,"
                         + " version, created_at) values (?, ?, ?, ?, ?, ?, ?, 0, ?)",
-                UUID.randomUUID(), userId, vehicleId, zoneId, status, utc(start), utc(end), utc(Instant.EPOCH));
+                id, userId, vehicleId, zoneId, status, utc(start), utc(end), utc(Instant.EPOCH));
+        return id;
     }
 
     /** A paid status gets {@code paid_at = created_at}, as the schema requires. */

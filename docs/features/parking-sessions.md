@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** In progress (F1 authentication, F2 vehicles, F3 zones, tariffs and pricing, F4 checkout and F5 payment confirmation done)
+- **Status:** Done for KT1 (F1 authentication, F2 vehicles, F3 zones, tariffs and pricing, F4 checkout, F5 payment confirmation, F6 session views, history and jobs)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -98,7 +98,7 @@ What parking relies on:
 | --- | --- |
 | 1. Amount change during payment | Price recomputed on checkout, 409 if it differs from the shown amount. The amount is fixed per order. Webhook amount and currency are checked against the order. |
 | 2. A service is unavailable | PSP down at init: 503 and a retry with the same key. Parking down during a webhook: the PSP retries. Activation uses the PSP's success time. |
-| 3. User abandons payment | `CREATED` orders cancelled after the TTL. `PENDING_PAYMENT` waits for the PSP's final status. |
+| 3. User abandons payment | `CREATED` orders cancelled after the TTL (15 min) by the TTL job, the session with them. `PENDING_PAYMENT` waits for the PSP's final status. |
 | 4. Double payment | Idempotency key per checkout ([ADR 0009](../decisions/0009-checkout-idempotency-key.md)). Overlap check at activation, with refund. |
 | 5. Delayed confirmation | Webhook retries now, status query once its contract exists |
 | 6. Concurrent extension | Student 2: `@Version` on the session |
@@ -124,6 +124,9 @@ Secrets go in the root `.env` (gitignored, see `.env.example`), which Compose re
 | `PSP_BASE_URL` | `http://payment-processor-backend:8083` | Server-to-server base URL |
 | `PSP_API_KEY` | none | Secret, `psp_sk_…`. Issued by the PSP, sent as `Authorization: Bearer`. |
 | `PSP_WEBHOOK_SECRET` | none | Secret, `psp_whsec_…`. Issued by the PSP, verifies webhook signatures. |
+| `APP_JOBS_ORDER_TTL` (`app.jobs.order-ttl`) | `15m` | How long a `CREATED` order may wait before the job cancels it ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) § Abandoned payments). Must be positive, otherwise startup fails. Not set in Compose. |
+
+`app.jobs.enabled` (default `true`) exists only so the test profile can turn the scheduler off.
 
 Configured in the PSP's client settings (not in parking): webhook URL `http://parking-backend:8082/api/payments/webhook`, and return URLs `http://localhost:5172/payment/success`, `/payment/failed` and `/payment/error`.
 
@@ -250,7 +253,43 @@ curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/js
      -c 'select entity_type, old_status, new_status, reason, changed_at from status_history order by changed_at;'
    ```
 
+## Sessions, history and jobs (built, F6)
+
+- **Endpoints** (login, every query scoped by the caller's `userId`; another user's ID is 404 like an unknown one, a non-UUID 400):
+
+  | Endpoint | Returns |
+  | --- | --- |
+  | `GET /api/sessions/active` | `[{id, status, zoneName, licensePlate, startTime, endTime}]`: `ACTIVE` and `endTime > now`, `endTime` ascending, not paged |
+  | `GET /api/sessions/history?page=&size=` | `{items, page, size, totalElements, totalPages}` of the same items: `ACTIVE`/`EXPIRED` with `endTime <= now`, newest first (`startTime desc, id desc`) |
+  | `GET /api/sessions/{id}` | `{id, status, zoneName, zoneAddress, licensePlate, startTime, endTime, createdAt, orders}`, orders oldest first |
+  | `GET /api/orders?page=&size=` | Page of `{merchantOrderId, type, status, amount, durationMin, createdAt, paidAt, pspTransactionId, sessionId, zoneName, licensePlate}`: every order of the caller, any status or type, `createdAt desc, id desc` |
+
+- **History hides** `CANCELLED` and `PENDING_PAYMENT` sessions: they never held paid time, and abandoned checkouts would crowd out the rest. Their orders are still in the payments list, and their detail is reachable by ID.
+- **Display status:** session responses report `ParkingSession.displayStatus(now)`, which shows an `ACTIVE` session past its `endTime` as `EXPIRED` before the job has run (ADR 0010: time decides). `GET /api/orders/{merchantOrderId}` (F5) still reports the stored status, at most a minute stale.
+- **Paging:** Spring Data `Pageable`, default size 20, max 50 (`spring.data.web.pageable.*`). A larger size is clamped to 50, a negative page to 0. The client's `sort` is ignored: the service sets a fixed sort, so no client-chosen property reaches the query.
+- `status_history` is not exposed to users (its reasons carry event IDs and PSP details), so ADR 0017's note about ordering same-timestamp rows doesn't apply to any view.
+- **Jobs** (`session/job/SessionJobs`, `@Scheduled(fixedDelay = 1 min)`, first run at startup; logic in `session/service/SessionJobService`). Each reads candidate IDs, then handles each row in its own transaction: re-check, then the entity method, which returns the history row. A failing row is logged at ERROR and the run goes on. A run that changed rows logs the count and elapsed ms.
+
+  | Job | Candidates | Per row | History |
+  | --- | --- | --- | --- |
+  | Abandoned orders | `CREATED` and `createdAt <= now - app.jobs.order-ttl` | Lock the order (`FOR UPDATE`, serializes with the webhook and checkout's acknowledge), `CREATED → CANCELLED`. An `INITIAL` order's session `PENDING_PAYMENT → CANCELLED`; an `EXTENSION` order leaves its session alone. `PENDING_PAYMENT` orders are never touched. | `ORDER_TTL`, `ORDER_CANCELLED`, `changed_at = now` |
+  | Expiry | `ACTIVE` and `endTime <= now` | No lock: the session's `@Version` fails the commit if anything changed it meanwhile; the row is skipped (INFO) and retried next run | `SESSION_ENDED`, `changed_at = endTime` |
+
+  Actor `NULL`. A row changes exactly once even with two instances. A success webhook racing the TTL job ends either `PAID`/`ACTIVE` or `CANCELLED → REFUND_PENDING` with the session `CANCELLED`, never `PAID` with a cancelled session.
+- **Load** (decision 14 of the plan, measured on PostgreSQL with the stack up, 2026-12-06): 2,000 `ACTIVE` sessions ended at once → one expiry run, 902 ms. 2,000 abandoned `CREATED` orders → one TTL run, 1,861 ms. Every row changed exactly once. The expiry candidate query uses `ix_parking_sessions_vehicle_status`; the order query is a sequential scan, cheap at this size. No job indexes added. Add `(status, end_time)` / `(status, created_at)` if a run takes more than a few seconds.
+- **Frontend:** home page = active sessions as cards with a live `h:mm:ss` countdown (`components/Countdown.jsx`); at 0 it shows "Ended" and refetches. `/history`: Parking and Payments tables, each with its own pager. `/sessions/:id`: session fields, countdown while active, its payments. Times are Belgrade time.
+
+### How to try it locally
+
+1. Full flow (with the local PSP stub from F5, not committed): register → Vehicles → Park → Pay → stub "Success" → Home shows the session with a ticking countdown.
+2. Expiry: `docker compose exec parking-db psql -U postgres -d parking_system -c "update parking_sessions set end_time = now() + interval '1 minute' where id = '<session id>';"`, reload Home and watch it reach "Ended". Within a minute the session is `EXPIRED` and listed in History with amount, currency and transaction ID.
+3. TTL: `docker compose stop payment-processor-backend`, check out (503, order `CREATED`), then `update parking_orders set created_at = created_at - interval '16 minutes' where merchant_order_id = '<id>';`. Within a minute order and session are `CANCELLED`; History → Payments shows "Not completed", Parking doesn't list it.
+4. History rows: `select entity_type, old_status, new_status, reason, changed_at from status_history where reason in ('ORDER_TTL', 'ORDER_CANCELLED', 'SESSION_ENDED') order by changed_at;`
+
 ## Tests
+
+Built (F6): `session/model/ParkingOrderTests#cancelAbandoned*` (row fields, never from `PENDING_PAYMENT`, `PAID`, `FAILED`), `session/model/ParkingSessionTests#displayStatus*` (before, at and after `endTime`; other statuses), `session/repository/ParkingSessionRepositoryTests#history*` (`endTime == now` is history, not active; never-started and other users' sessions excluded; order and count), `session/service/SessionJobServiceTests` (AC6.4 15-minute boundary with both history rows, younger order kept, `PENDING_PAYMENT` untouched by both jobs, extension order leaves its session, AC6.5 `changed_at = endTime`, `endTime` exactly now, second run changes nothing, two concurrent runs of each job change every row once), `session/service/JobWebhookRaceTests` (AC6.6 both orders and 20 concurrent races), `config/SchedulingConfigTests` (both jobs registered with a 1 min delay, job service mocked), `session/controller/SessionControllerTests` (AC6.1–6.3: own live sessions only, history paging and order, hidden statuses, display status, page-size bounds, ignored client sort, deleted vehicle still shown, detail with orders oldest first, 404 for another user and unknown IDs, 401), `session/controller/OrderControllerTests#list*` (own orders newest first and paged with failed and cancelled ones, page-size bounds, ignored client sort, 401).
+
 
 Built (F5): `session/model/ParkingOrderTests` (`markPaid`, `fail`, `requireRefund`, `refundLatePayment`: fields and rows, a stored `pspTransactionId` is never overwritten, illegal transitions change nothing), `session/model/ParkingSessionTests` (`activate` sets times and status together, `expire`, `cancel`, illegal transitions), `session/repository/ParkingSessionRepositoryTests` (overlap boundaries, `EXPIRED` counts, sessions without times and other vehicles don't), `session/service/PaymentLifecycleClampTests`, `payment/service/WebhookSignatureVerifierTests` (OpenSSL known-answer vector, each header, timestamp format and ±300 s boundaries, flipped byte, other path, uppercase/short/long signatures, empty secret, nothing secret in logs), `payment/controller/WebhookControllerTests` (AC5.1–5.15: activation, clamp, late delivery, already-ended paid time, retries, every mismatch, failures from `CREATED` and `PENDING_PAYMENT`, duplicates, late success after failure or cancel, ignored failures, overlap rules, deleted vehicle, extension order 500, 404, 401 cases, 400 cases, oversized body, no body in logs), `payment/controller/WebhookMissingSecretTests`, `payment/controller/PaymentConcurrencyTests` (8 threads: one event, eight events for one order, eight orders for one vehicle → one activation), `session/controller/OrderControllerTests`, `auth/AuthSessionCookieTests#webhookStartsNoSession` (real Tomcat). `support/TestWebhooks` builds and signs bodies with its own `Mac`.
 
@@ -261,7 +300,3 @@ Built (F3): `common/MoneyTests` (scale check and padding, unknown currencies, nu
 Built (F2): `vehicle/LicensePlatesTests` (normalization, NFC, Turkish locale, length boundaries, any character set, empty input), `vehicle/VehicleControllerTests` (create, validation, 409 after normalization, two users with the same plate, list scoping and order, soft delete, another user's ID → 404, restore of the same row, 401, CSRF), `vehicle/VehicleRepositoryTests` (a deleted vehicle still loads by ID). `support/TestUsers` logs a test user in without BCrypt.
 
 Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, password policy boundaries, login, CSRF, session ID change, identical failures, lockout and unlock with a mutable `Clock`, `me`, logout, audit rows), `auth/AuthSessionCookieTests` (real Tomcat: cookie attributes, 60 min timeout, the old cookie is rejected after logout, the webhook starts no session), `WebSetupTests` (deny by default, CSRF, health, error mapping).
-
-Planned:
-
-- Job tests (F6) with a fixed `Clock`
