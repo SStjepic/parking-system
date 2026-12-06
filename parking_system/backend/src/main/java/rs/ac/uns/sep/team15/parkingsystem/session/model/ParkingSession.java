@@ -1,5 +1,6 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.model;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -71,5 +72,31 @@ public class ParkingSession {
     /** The first history row. Call after saving, so the session has its ID. */
     public StatusHistory creationHistory(String reason, User actor) {
         return new StatusHistory(StatusHistory.SESSION, id, null, status, reason, actor, createdAt);
+    }
+
+    /** Paid time starts: times and status are set together, as the schema requires. */
+    public StatusHistory activate(Instant startTime, int durationMin, String reason, Instant now) {
+        StatusHistory row = changeStatus(SessionStatus.ACTIVE, reason, now);
+        this.startTime = startTime;
+        this.endTime = startTime.plus(Duration.ofMinutes(durationMin));
+        return row;
+    }
+
+    public StatusHistory expire(String reason, Instant at) {
+        return changeStatus(SessionStatus.EXPIRED, reason, at);
+    }
+
+    public StatusHistory cancel(String reason, Instant now) {
+        return changeStatus(SessionStatus.CANCELLED, reason, now);
+    }
+
+    /** Every status change goes through here, so none happens without its history row. Always a system change. */
+    private StatusHistory changeStatus(SessionStatus next, String reason, Instant now) {
+        if (!status.canChangeTo(next)) {
+            throw new IllegalStateException("Session " + id + ": " + status + " -> " + next + " is not allowed");
+        }
+        StatusHistory row = new StatusHistory(StatusHistory.SESSION, id, status, next, reason, null, now);
+        status = next;
+        return row;
     }
 }

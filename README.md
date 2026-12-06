@@ -45,9 +45,10 @@ The equivalent frontend overrides are `PARKING_API_PROXY_TARGET` and
 running, so UI work is possible independently. Backends wait only for their own
 database. An unavailable peer API never prevents another system from starting.
 
-Secrets exchanged between systems (e.g. parking's `PSP_API_KEY`) go in a root
-`.env` file, which Compose reads and git ignores. Copy `.env.example` and fill it
-in; never commit `.env`. Every system starts without these values.
+Secrets exchanged between systems (e.g. parking's `PSP_API_KEY` and
+`PSP_WEBHOOK_SECRET`) go in a root `.env` file, which Compose reads and git
+ignores. Copy `.env.example` and fill it in; never commit `.env`. Every system
+starts without these values.
 
 Use Compose service names rather than fixed container names to avoid global
 container-name collisions. Compose project names also isolate networks and

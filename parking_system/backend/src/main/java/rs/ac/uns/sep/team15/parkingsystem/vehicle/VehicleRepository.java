@@ -20,4 +20,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     /** Serializes checkouts and activations of one vehicle (ADR 0010). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Vehicle> findLockedByIdAndUserIdAndDeletedFalse(UUID id, UUID userId);
+
+    /** Includes deleted vehicles: a vehicle deleted while its payment was pending still gets its paid session. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Vehicle> findLockedById(UUID id);
 }

@@ -70,4 +70,89 @@ class ParkingOrderTests {
         assertThat(order.getPspTransactionId()).isEqualTo("psp-1");
         assertThat(order.getUpdatedAt()).isEqualTo(NOW);
     }
+
+    @Test
+    void markPaidRecordsThePaymentAndKeepsTheStoredTransaction() {
+        order.acknowledge("psp-1", "PSP_INIT", actor, NOW);
+
+        StatusHistory row = order.markPaid("psp-other", CREATED_AT.plusSeconds(30), "PSP_SUCCESS", NOW);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getPspTransactionId()).isEqualTo("psp-1");
+        assertThat(order.getPaidAt()).isEqualTo(CREATED_AT.plusSeconds(30));
+        assertThat(row.getOldStatus()).isEqualTo("PENDING_PAYMENT");
+        assertThat(row.getNewStatus()).isEqualTo("PAID");
+        assertThat(row.getActor()).isNull();
+        assertThat(row.getChangedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void markPaidFromCreatedStoresTheTransaction() {
+        order.markPaid("psp-1", NOW, "PSP_SUCCESS", NOW);
+
+        assertThat(order.getPspTransactionId()).isEqualTo("psp-1");
+    }
+
+    @Test
+    void failStoresTheTransactionOnlyIfMissing() {
+        StatusHistory row = order.fail("psp-1", "PSP_FAILED", NOW);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.FAILED);
+        assertThat(order.getPspTransactionId()).isEqualTo("psp-1");
+        assertThat(order.getPaidAt()).isNull();
+        assertThat(row.getOldStatus()).isEqualTo("CREATED");
+        assertThat(row.getNewStatus()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void requireRefundOnlyFromPaid() {
+        assertThatThrownBy(() -> order.requireRefund("OVERLAP", NOW)).isInstanceOf(IllegalStateException.class);
+        order.fail("psp-1", "PSP_FAILED", NOW);
+        assertThatThrownBy(() -> order.requireRefund("OVERLAP", NOW)).isInstanceOf(IllegalStateException.class);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.FAILED);
+    }
+
+    @Test
+    void requireRefundAfterPaid() {
+        order.markPaid("psp-1", NOW, "PSP_SUCCESS", NOW);
+
+        StatusHistory row = order.requireRefund("OVERLAP", NOW);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REFUND_PENDING);
+        assertThat(order.getPaidAt()).isEqualTo(NOW);
+        assertThat(row.getOldStatus()).isEqualTo("PAID");
+        assertThat(row.getReason()).isEqualTo("OVERLAP");
+    }
+
+    @Test
+    void refundLatePaymentRecordsTheMoney() {
+        order.fail("psp-1", "PSP_EXPIRED", NOW);
+
+        StatusHistory row = order.refundLatePayment("psp-1", NOW, "PSP_SUCCESS", NOW.plusSeconds(60));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REFUND_PENDING);
+        assertThat(order.getPaidAt()).isEqualTo(NOW);
+        assertThat(row.getOldStatus()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void refundLatePaymentNeedsAClosedUnpaidOrder() {
+        assertThatThrownBy(() -> order.refundLatePayment("psp-1", NOW, "PSP_SUCCESS", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        order.markPaid("psp-1", NOW, "PSP_SUCCESS", NOW);
+        assertThatThrownBy(() -> order.refundLatePayment("psp-1", NOW.plusSeconds(5), "PSP_SUCCESS", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getPaidAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void secondMarkPaidChangesNothing() {
+        order.markPaid("psp-1", NOW, "PSP_SUCCESS", NOW);
+
+        assertThatThrownBy(() -> order.markPaid("psp-1", NOW.plusSeconds(1), "PSP_SUCCESS", NOW))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(order.getPaidAt()).isEqualTo(NOW);
+    }
 }

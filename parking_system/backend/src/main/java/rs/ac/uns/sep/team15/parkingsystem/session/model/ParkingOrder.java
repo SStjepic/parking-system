@@ -66,6 +66,10 @@ public class ParkingOrder {
     @Column(name = "psp_transaction_id", length = 64)
     private String pspTransactionId;
 
+    /** When the PSP confirmed the money, clamped (ADR 0017). Set exactly when a {@code SUCCESS} was applied. */
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
     @Version
     private long version;
 
@@ -100,6 +104,47 @@ public class ParkingOrder {
         StatusHistory row = changeStatus(OrderStatus.PENDING_PAYMENT, reason, actor, now);
         this.pspTransactionId = pspTransactionId;
         return row;
+    }
+
+    /** A verified {@code SUCCESS} for an open order. Keeps a stored {@code pspTransactionId}. */
+    public StatusHistory markPaid(String pspTransactionId, Instant paidAt, String reason, Instant now) {
+        StatusHistory row = changeStatus(OrderStatus.PAID, reason, null, now);
+        recordPayment(pspTransactionId, paidAt);
+        return row;
+    }
+
+    /** A {@code FAILED}, {@code ERROR} or {@code EXPIRED} for an open order. */
+    public StatusHistory fail(String pspTransactionId, String reason, Instant now) {
+        StatusHistory row = changeStatus(OrderStatus.FAILED, reason, null, now);
+        if (this.pspTransactionId == null) {
+            this.pspTransactionId = pspTransactionId;
+        }
+        return row;
+    }
+
+    /** The money was received but can't be used (overlap, mismatch): {@code PAID -> REFUND_PENDING}. */
+    public StatusHistory requireRefund(String reason, Instant now) {
+        if (status != OrderStatus.PAID) {
+            throw new IllegalStateException("Order " + id + ": only a PAID order can require a refund here, not " + status);
+        }
+        return changeStatus(OrderStatus.REFUND_PENDING, reason, null, now);
+    }
+
+    /** A {@code SUCCESS} after the order already failed or was cancelled (ADR 0010): the money goes back. */
+    public StatusHistory refundLatePayment(String pspTransactionId, Instant paidAt, String reason, Instant now) {
+        if (status != OrderStatus.FAILED && status != OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Order " + id + ": a late payment needs FAILED or CANCELLED, not " + status);
+        }
+        StatusHistory row = changeStatus(OrderStatus.REFUND_PENDING, reason, null, now);
+        recordPayment(pspTransactionId, paidAt);
+        return row;
+    }
+
+    private void recordPayment(String pspTransactionId, Instant paidAt) {
+        if (this.pspTransactionId == null) {
+            this.pspTransactionId = pspTransactionId;
+        }
+        this.paidAt = paidAt;
     }
 
     /** Every status change goes through here, so none happens without its history row. */

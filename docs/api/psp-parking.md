@@ -82,21 +82,21 @@ Request body:
 | --- | --- | --- | --- |
 | `eventId` | string | yes | Unique per event, at most 64 characters (UUID in practice). The same in every retry of this event. Equal to `X-Event-Id`. |
 | `type` | string | yes | `PAYMENT` (the only type in this version) |
-| `merchantOrderId` | string | yes | The merchant's order |
-| `pspTransactionId` | string | yes | As returned by initialization |
+| `merchantOrderId` | string | yes | The merchant's order, at most 64 characters |
+| `pspTransactionId` | string | yes | As returned by initialization, at most 64 characters |
 | `status` | string | yes | `SUCCESS`, `FAILED`, `ERROR` or `EXPIRED` ([Statuses](parking-psp.md#statuses)) |
 | `amount` | decimal string | yes | The transaction's amount as initialized. Never a converted amount: a QR payment in RSD for a EUR transaction still reports EUR. |
 | `currency` | string | yes | The transaction's currency as initialized |
 | `occurredAt` | ISO-8601 instant | yes | When the PSP reached this status. For `SUCCESS`, when the payment method confirmed the funds (bank reservation, PayPal capture, chain confirmation). |
 | `paymentMethod` | string or null | yes | `CARD`, `QR`, `PAYPAL` or `CRYPTO`. `null` if the buyer never chose one. |
-| `globalTransactionId` | string or null | yes | The bank's `GLOBAL_TRANSACTION_ID`. Set for `SUCCESS` with `CARD` or `QR`, otherwise `null`. The PSP keeps PayPal and crypto references itself, linked to `pspTransactionId`. |
+| `globalTransactionId` | string or null | yes | The bank's `GLOBAL_TRANSACTION_ID`, at most 64 characters. Set for `SUCCESS` with `CARD` or `QR`, otherwise `null`. The PSP keeps PayPal and crypto references itself, linked to `pspTransactionId`. Parking validates the length and doesn't store it. |
 
 Response: any `2xx` means "delivered, stop". The body is ignored.
 
 | Status | When | PSP behavior |
 | --- | --- | --- |
 | 200 | Processed. Also used for a duplicate `eventId`, a status that parking's state machine ignores, and a mismatch (amount, currency or `pspTransactionId`) that parking recorded and raised an alarm for. Retrying would change nothing. | Stop |
-| 400 | Valid signature, but a malformed body, an unknown `type` or `status`, or `eventId` ≠ `X-Event-Id` | Retry, then alert |
+| 400 | A body larger than 16 KB (checked before the signature), or a valid signature with a malformed body, an unknown `type` or `status`, or `eventId` ≠ `X-Event-Id` | Retry, then alert |
 | 401 | Missing headers, stale timestamp or invalid signature | Retry, then alert |
 | 404 | Unknown `merchantOrderId`. This can't happen in normal operation, because parking commits the order before initialization. | Retry, then alert |
 | 5xx, timeout | Parking failed | Retry |
@@ -109,6 +109,7 @@ Parking answers within 5 seconds. Processing is one short DB transaction with no
 - **After `SUCCESS`:** no further `PAYMENT` event is sent for that transaction.
 - **Money after a failure:** funds may be confirmed after the PSP already reported `FAILED`, `ERROR` or `EXPIRED`, e.g. through a late bank callback. The PSP then records the money and sends a `SUCCESS` event with a new `eventId`. It never hides received money, and parking refunds the payment ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md): `REFUND_PENDING`).
 - **Parking's mapping** (per ADR 0010): `SUCCESS` → order `PAID`, which activates the session, or goes to `REFUND_PENDING` if activation is impossible. `FAILED`, `ERROR` and `EXPIRED` → order `FAILED`.
+- **Mismatches** ([ADR 0017](../decisions/0017-parking-payment-confirmation.md)): "recorded" means parking stores the event, and a mismatched `SUCCESS` for an open order sends the order to `REFUND_PENDING`, since money may have moved. A mismatched failure event changes nothing. Both raise an alarm (ERROR log).
 
 ## Browser redirect
 

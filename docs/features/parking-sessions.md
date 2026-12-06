@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** In progress (F1 authentication, F2 vehicles, F3 zones, tariffs and pricing, and F4 checkout done)
+- **Status:** In progress (F1 authentication, F2 vehicles, F3 zones, tariffs and pricing, F4 checkout and F5 payment confirmation done)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -37,7 +37,7 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 
 ## Rules and validation
 
-- Statuses, activation, expiry, abandoned payments, overlap: [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md)
+- Statuses, activation, expiry, abandoned payments, overlap: [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md), refined for the webhook (mismatch, overlap definition, paid time) by [ADR 0017](../decisions/0017-parking-payment-confirmation.md)
 - Pricing, durations, charging hours, price shown = price charged: [ADR 0011](../decisions/0011-parking-pricing.md)
 - Time types and zone: [ADR 0012](../decisions/0012-time-handling.md)
 - Double-click and retries: [ADR 0009](../decisions/0009-checkout-idempotency-key.md)
@@ -58,12 +58,13 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 | --- | --- |
 | `ParkingZone` | Remove `currency`. `minDurationMin`/`maxDurationMin` are multiples of 60. Add `chargingDays` (comma list of `DayOfWeek` names, e.g. `MONDAY,SATURDAY`). `extensionAllowed` and `maxExtensions` must agree (`maxExtensions = 0` exactly when extensions are not allowed). |
 | `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable. `daysOfWeek` is required (same encoding as `chargingDays`). |
-| `ParkingOrder` | Add `user` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `durationMin` (the order owns the bought time, so an extension order has its own), `version`, `updatedAt`. `merchantOrderId` is a random UUID separate from the ID. No `merchantTimestamp` column: the PSP gets `createdAt`, truncated to milliseconds so every retry sends the stored value. `paidAt` and `globalTransactionId` come with the webhook (F5). `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`. |
+| `ParkingOrder` | Add `user` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `durationMin` (the order owns the bought time, so an extension order has its own), `version`, `updatedAt`. `merchantOrderId` is a random UUID separate from the ID. No `merchantTimestamp` column: the PSP gets `createdAt`, truncated to milliseconds so every retry sends the stored value. `paidAt` (the clamped PSP confirmation time, set exactly when a `SUCCESS` was applied, enforced by a `CHECK`) is set by the webhook (F5, [ADR 0017](../decisions/0017-parking-payment-confirmation.md)). `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`. |
 | `ParkingSession` | Add `user` and `version`. No `durationMin` (on the order). `startTime`/`endTime` stay null until activation, enforced by a `CHECK`. |
 | `StatusHistory` | `entityType` (`SESSION`/`ORDER`) + `entityId` instead of two FKs. `oldStatus` is null on the creation row. `actor` is the user whose request caused the change (checkout, and the PSP acknowledgement during it), `null` for system changes (webhook, jobs). `reason` says what triggered it. |
 | `Vehicle` | `deleted` is a plain column filtered in the repository |
+| `WebhookEvent` (new, F5) | Table `webhook_events`: `event_id` (primary key, the PSP's `eventId`), `order_id` (FK), `status`, `received_at`. One row per signed event for a known order, so redelivery is a no-op. |
 
-In Java, references inside the parking DB are lazy `@ManyToOne` associations (`ParkingSession.user`/`vehicle`/`zone`, `ParkingOrder.user`/`session`, `StatusHistory.actor`). Reading only `getId()` on one doesn't load the row. `Vehicle.userId` and `AuditEvent.actorUserId` (F1, F2) are still plain IDs, and `StatusHistory.entityId` stays a plain ID because it points to a session or an order. Status changes are entity methods named for the event (`ParkingOrder.acknowledge`; F5 adds activation and failure): each checks the ADR 0010 transition, sets the fields that belong to the new state and returns the `StatusHistory` row, which the service saves in the same transaction. No public setter or generic `changeStatus` exists.
+In Java, references inside the parking DB are lazy `@ManyToOne` associations (`ParkingSession.user`/`vehicle`/`zone`, `ParkingOrder.user`/`session`, `StatusHistory.actor`). Reading only `getId()` on one doesn't load the row. `Vehicle.userId` and `AuditEvent.actorUserId` (F1, F2) are still plain IDs, and `StatusHistory.entityId` stays a plain ID because it points to a session or an order. Status changes are entity methods named for the event (`ParkingOrder.acknowledge`, `markPaid`, `fail`, `requireRefund`, `refundLatePayment`; `ParkingSession.activate`, `expire`, `cancel`): each checks the ADR 0010 transition, sets the fields that belong to the new state and returns the `StatusHistory` row, which the service saves in the same transaction. No public setter or generic `changeStatus` exists.
 
 The diagram still needs re-exporting with these changes.
 
@@ -116,7 +117,7 @@ What parking relies on:
 
 ## Configuration
 
-Secrets go in the root `.env` (gitignored, see `.env.example`), which Compose reads. Parking starts without them. `PSP_API_KEY` and `PSP_BASE_URL` exist since F4, `PSP_WEBHOOK_SECRET` comes with F5.
+Secrets go in the root `.env` (gitignored, see `.env.example`), which Compose reads. Parking starts without them. `PSP_API_KEY` and `PSP_BASE_URL` exist since F4, `PSP_WEBHOOK_SECRET` since F5. Without the webhook secret every webhook gets 401, with an ERROR log `PSP_WEBHOOK_SECRET is not set`. The property is named `psp.webhook-signing-secret`, not `psp.webhook-secret`: Spring would bind the env var `PSP_WEBHOOK_SECRET` to the latter directly, and the env var would then beat the test profile's value.
 
 | Var | Default | Notes |
 | --- | --- | --- |
@@ -130,7 +131,7 @@ Configured in the PSP's client settings (not in parking): webhook URL `http://pa
 
 - `POST /api/auth/register` (201 `{id, email}`), `POST /api/auth/login` (200 `{id, email}`, session cookie), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 or 401), `GET /api/auth/csrf` (204, sets the `XSRF-TOKEN` cookie).
 - Everything else under the backend requires login (deny by default), except `/actuator/health` and `/error`. Unauthenticated requests get JSON 401, CSRF failures JSON 403.
-- Session: `JSESSIONID` is `HttpOnly` + `SameSite=Lax`, with a 15 min idle timeout, cookie-only tracking, a new session ID on login, and invalidation on logout. CSRF: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`, required on every non-GET request, including login and register. The token is rotated on login.
+- Session: `JSESSIONID` is `HttpOnly` + `SameSite=Lax`, with a 60 min idle timeout (since F5; parking users are outside PCI DSS req. 8, and a user paying at the PSP for up to 30 min should come back logged in), cookie-only tracking, a new session ID on login, and invalidation on logout. CSRF: cookie `XSRF-TOKEN`, header `X-XSRF-TOKEN`, required on every non-GET request, including login and register. The token is rotated on login.
 - Email is trimmed and lowercased. Password: at least 8 characters, no composition rules, at most 72 bytes UTF-8 (the BCrypt limit; login enforces it too, so it never causes a 500). Stored as a BCrypt hash. Parking accounts are consumer accounts, outside PCI DSS req. 8 ([ADR 0014](../decisions/0014-pci-dss-scope-per-system.md)).
 - Lockout (brute-force hardening, not a PCI control): 10 failed logins lock the account for 30 min. The password is always checked first, so a locked account responds like any other failure (same body, same timing). Failures during a lock don't extend it.
 - Every failure returns the same 401 "Invalid email or password". **Accepted:** registering an existing email returns 409, which reveals that the account exists.
@@ -208,7 +209,50 @@ curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/js
      -c 'select entity_type, old_status, new_status, reason, changed_at from status_history order by changed_at;'
    ```
 
+## Payment confirmation (built, F5)
+
+`POST /api/payments/webhook` ([PSP → Parking](../api/psp-parking.md)): no login or CSRF, authenticated by the HMAC signature. No session is created.
+
+- **Processing order:**
+  1. Read the raw body (more than 16 KB → 400).
+  2. Verify (each failure → 401, nothing changes): secret configured, the three headers present, `X-Timestamp` an integer within ±300 s, signature over `ts\nPOST\n<request URI>\n<body>` compared in constant time.
+  3. Parse and validate the body (400): fields, sizes (64), `type = PAYMENT`, a final `status`, a valid `Money`, `eventId = X-Event-Id`. A non-UUID `merchantOrderId` can't be ours → 404.
+  4. One transaction: lock the order `FOR UPDATE` (404 if unknown). If `webhook_events` already has the `eventId`, answer 200 and change nothing (WARN; ERROR if it was used for another order). Otherwise store the event, then apply it (`session/service/PaymentLifecycleService.applyPayment`, which F9's status query will reuse).
+- **Outcomes** (always 200 once the event is stored):
+
+  | Event | Order is `CREATED`/`PENDING_PAYMENT` | Order is `FAILED`/`CANCELLED` | Order is `PAID`/`REFUND_*` |
+  | --- | --- | --- | --- |
+  | `SUCCESS`, matches | `PAID`; lock the vehicle; overlap → `REFUND_PENDING` (`OVERLAP`), session `CANCELLED`; else session `ACTIVE`, and also `EXPIRED` if its paid time already ended | `REFUND_PENDING`, `paidAt` set, session stays `CANCELLED` | nothing (INFO) |
+  | `SUCCESS`, mismatch | `PAID → REFUND_PENDING` (`AMOUNT_MISMATCH`/`TRANSACTION_MISMATCH`), session `CANCELLED`, ERROR alarm | `REFUND_PENDING`, reason names the mismatch, ERROR alarm | nothing, ERROR alarm |
+  | `FAILED`/`ERROR`/`EXPIRED`, matches | `FAILED`, session `CANCELLED` | nothing (INFO) | nothing (INFO) |
+  | `FAILED`/`ERROR`/`EXPIRED`, mismatch | nothing, ERROR alarm | nothing (INFO) | nothing (INFO) |
+
+  "Mismatch" means the amount or currency differs, or a stored `pspTransactionId` differs. If the init response was lost, the webhook's `pspTransactionId` is stored instead. An `EXTENSION` order gets a 500 until F7 handles it, and the PSP retries.
+- **Times:** `paidAt = startTime = clamp(occurredAt, order.createdAt, receivedAt)`, `endTime = startTime + durationMin`. History rows use `receivedAt`, actor `NULL`, and a reason like `PSP_SUCCESS (webhook event <eventId>)`. Rows written in one transaction can share `changed_at`. Order them by the `old → new` chain.
+- **Overlap** ([ADR 0017](../decisions/0017-parking-payment-confirmation.md)): another `ACTIVE` or `EXPIRED` session of the vehicle with `start < newEnd AND end > newStart`. Back-to-back sessions are fine. A vehicle deleted while its payment was pending still gets its session.
+- **Lock order:** order → vehicle. Checkout locks only the vehicle (then inserts), and its second transaction only the order, so the two can't deadlock.
+- `GET /api/orders/{merchantOrderId}` (login): `{merchantOrderId, type, status, amount, durationMin, createdAt, paidAt, session: {id, status, startTime, endTime, zoneName, licensePlate}}`. 404 for an unknown or someone else's order, 400 for a non-UUID. No PSP or bank IDs.
+- **Return pages** `/payment/success`, `/payment/failed`, `/payment/error`: one page that ignores which URL it is on. It loads the order by `merchantOrderId` and polls every 2 s while it is `CREATED`/`PENDING_PAYMENT`, for at most 60 s, then shows "Still processing". Texts: "Parking active until …" (Belgrade time), "Paid, but the paid time already ended", "Payment failed", "Payment not completed", "Payment received but couldn't be used; it will be refunded", "Payment not found".
+- **Logged out on return:** `RequireAuth` remembers the page, and login sends the user back to it (in-app paths only).
+
+### How to try it locally
+
+1. Generate a secret into the root `.env`: `printf 'PSP_WEBHOOK_SECRET=psp_whsec_%s\n' "$(head -c32 /dev/urandom | basenc --base64url | tr -d '=')" >> .env`, then `docker compose --profile parking up --build --wait`.
+2. Get an order: check out in the UI. Without a PSP it stays `CREATED` (503), which is enough. Take its `merchant_order_id` from `parking_orders`.
+3. Write the body to `body.json` (use the order's amount, and `pspTransactionId` as stored, or any value for a `CREATED` order) and send it with the shell snippet from the [contract](../api/psp-parking.md#example). The order becomes `PAID` and the session `ACTIVE`. The same body again → 200, no new history rows. A changed body → 401.
+4. With a local PSP stub that renders Success/Fail/Expire buttons and signs the webhook (not committed), the browser flow is Park → Pay → stub → button → `/payment/...?merchantOrderId=...`.
+5. Inspect:
+
+   ```sh
+   docker compose exec parking-db psql -U postgres -d parking_system \
+     -c 'select merchant_order_id, status, paid_at from parking_orders order by created_at;' \
+     -c 'select event_id, status, received_at from webhook_events order by received_at;' \
+     -c 'select entity_type, old_status, new_status, reason, changed_at from status_history order by changed_at;'
+   ```
+
 ## Tests
+
+Built (F5): `session/model/ParkingOrderTests` (`markPaid`, `fail`, `requireRefund`, `refundLatePayment`: fields and rows, a stored `pspTransactionId` is never overwritten, illegal transitions change nothing), `session/model/ParkingSessionTests` (`activate` sets times and status together, `expire`, `cancel`, illegal transitions), `session/repository/ParkingSessionRepositoryTests` (overlap boundaries, `EXPIRED` counts, sessions without times and other vehicles don't), `session/service/PaymentLifecycleClampTests`, `payment/service/WebhookSignatureVerifierTests` (OpenSSL known-answer vector, each header, timestamp format and ±300 s boundaries, flipped byte, other path, uppercase/short/long signatures, empty secret, nothing secret in logs), `payment/controller/WebhookControllerTests` (AC5.1–5.15: activation, clamp, late delivery, already-ended paid time, retries, every mismatch, failures from `CREATED` and `PENDING_PAYMENT`, duplicates, late success after failure or cancel, ignored failures, overlap rules, deleted vehicle, extension order 500, 404, 401 cases, 400 cases, oversized body, no body in logs), `payment/controller/WebhookMissingSecretTests`, `payment/controller/PaymentConcurrencyTests` (8 threads: one event, eight events for one order, eight orders for one vehicle → one activation), `session/controller/OrderControllerTests`, `auth/AuthSessionCookieTests#webhookStartsNoSession` (real Tomcat). `support/TestWebhooks` builds and signs bodies with its own `Mac`.
 
 Built (F4), in subpackages that mirror `session/{model,repository,service,controller}` and `payment/client`: `session/model/OrderStatusTests` and `SessionStatusTests` (every allowed and rejected transition against the ADR 0010 table), `session/model/ParkingOrderTests` (creation rows, `acknowledge` sets the transaction ID and status together and returns the row, an illegal transition changes nothing), `payment/client/PspClientTests` (`@RestClientTest` + `MockRestServiceServer`: exact four-field body, bearer header, unknown response fields ignored, timeout/connection error/5xx/429 → 503, other statuses and redirects → 500, broken responses, missing key without an HTTP call, the key never in logs or messages), `session/controller/CheckoutControllerTests` (`@MockitoBean PspClient`; AC4.1–4.15: rule violations save nothing and don't call the PSP, 409 price body, active/expired/pending sessions, same-key reuse, key reused with other details, other user's key, closed-order replay, tariff boundary retry, 503 keeps the order, no transaction during the PSP call, status history, a different `pspTransactionId` on retry), `session/service/CheckoutConcurrencyTests` (8 threads with one key → one order and one acknowledgement; 8 keys for one vehicle → 8 orders), `WebSetupTests` (503 and 409-with-price bodies, H2 `LOCK_TIMEOUT`), `ParkingsystemApplicationTests` (starts without `PSP_API_KEY`). `support/TestSessions` puts sessions and orders into states F4 can't reach yet, through JDBC; `support/TestVehicles` creates a vehicle, `support/TestPsp` builds the mocked PSP answer.
 
@@ -216,8 +260,8 @@ Built (F3): `common/MoneyTests` (scale check and padding, unknown currencies, nu
 
 Built (F2): `vehicle/LicensePlatesTests` (normalization, NFC, Turkish locale, length boundaries, any character set, empty input), `vehicle/VehicleControllerTests` (create, validation, 409 after normalization, two users with the same plate, list scoping and order, soft delete, another user's ID → 404, restore of the same row, 401, CSRF), `vehicle/VehicleRepositoryTests` (a deleted vehicle still loads by ID). `support/TestUsers` logs a test user in without BCrypt.
 
-Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, password policy boundaries, login, CSRF, session ID change, identical failures, lockout and unlock with a mutable `Clock`, `me`, logout, audit rows), `auth/AuthSessionCookieTests` (real Tomcat: cookie attributes, 15 min timeout, the old cookie is rejected after logout), `WebSetupTests` (deny by default, CSRF, health, error mapping).
+Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, password policy boundaries, login, CSRF, session ID change, identical failures, lockout and unlock with a mutable `Clock`, `me`, logout, audit rows), `auth/AuthSessionCookieTests` (real Tomcat: cookie attributes, 60 min timeout, the old cookie is rejected after logout, the webhook starts no session), `WebSetupTests` (deny by default, CSRF, health, error mapping).
 
 Planned:
 
-- MockMvc tests for the webhook (bad signature, wrong amount, duplicates, success after cancellation) and the jobs with a fixed `Clock`
+- Job tests (F6) with a fixed `Clock`

@@ -17,4 +17,11 @@ public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ParkingOrder> findLockedById(UUID id);
+
+    /** Serializes every change of one order. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ParkingOrder> findLockedByMerchantOrderId(UUID merchantOrderId);
+
+    @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
+    Optional<ParkingOrder> findByMerchantOrderIdAndUserId(UUID merchantOrderId, UUID userId);
 }
