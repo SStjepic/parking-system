@@ -25,6 +25,18 @@ export const messages = {
     securityCode: "Sigurnosni kod ima 3 cifre.",
     cardHolderName: "Ime na kartici nije ispravno.",
   },
+  fieldDetails: {
+    required: "Ovo polje je obavezno.",
+    panLength: "Broj kartice ima 16 cifara.",
+    panBrand: "Prihvatamo Visa, Mastercard i DinaCard kartice.",
+    panLuhn: "Broj kartice nije ispravan. Proverite cifre.",
+    expiryFormat: "Datum unesite kao MM/YY.",
+    expiryPast: "Kartica je istekla.",
+    expiryFuture: "Datum isteka nije ispravan.",
+    codeFormat: "Sigurnosni kod ima 3 cifre.",
+    nameFormat:
+      "Ime sme da sadrži samo slova, razmak, tačku, apostrof i crticu (2–26 znakova).",
+  },
   notices: {
     network: "Nema veze sa bankom. Proverite vezu i pokušajte ponovo.",
     invalid: "Podaci nisu ispravni. Proverite polja i pokušajte ponovo.",
@@ -96,6 +108,6 @@ export function resultMessage(result) {
   return messages.result.failed;
 }
 
-export function fieldMessage(field) {
-  return messages.fieldErrors[field] ?? null;
+export function fieldMessage(field, code) {
+  return messages.fieldDetails[code] ?? messages.fieldErrors[field] ?? null;
 }

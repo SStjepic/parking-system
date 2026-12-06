@@ -69,13 +69,49 @@ describe("resultMessage", () => {
 });
 
 describe("fieldMessage", () => {
-  it("has its own text for each card field", () => {
+  it("has a general text for each card field", () => {
     for (const field of ["pan", "expiry", "securityCode", "cardHolderName"]) {
       assert.ok(fieldMessage(field).length > 0, field);
     }
   });
 
+  it("prefers the text of a specific check", () => {
+    assert.equal(fieldMessage("pan", "panLuhn"), messages.fieldDetails.panLuhn);
+    assert.equal(
+      fieldMessage("expiry", "expiryPast"),
+      messages.fieldDetails.expiryPast,
+    );
+    assert.equal(
+      fieldMessage("securityCode", "required"),
+      messages.fieldDetails.required,
+    );
+  });
+
+  it("falls back to the general text for a code it does not know", () => {
+    assert.equal(fieldMessage("pan", "somethingNew"), messages.fieldErrors.pan);
+  });
+
   it("has nothing for a field it does not know", () => {
     assert.equal(fieldMessage("somethingElse"), null);
+    assert.equal(
+      fieldMessage("somethingElse", "required"),
+      messages.fieldDetails.required,
+    );
+  });
+
+  it("has a text for every code the validators can return", () => {
+    for (const code of [
+      "required",
+      "panLength",
+      "panBrand",
+      "panLuhn",
+      "expiryFormat",
+      "expiryPast",
+      "expiryFuture",
+      "codeFormat",
+      "nameFormat",
+    ]) {
+      assert.ok(messages.fieldDetails[code].length > 0, code);
+    }
   });
 });

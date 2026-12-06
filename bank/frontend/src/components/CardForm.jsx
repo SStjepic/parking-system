@@ -1,9 +1,26 @@
 import { useId, useState } from "react";
 import { detectBrand } from "../lib/brands.js";
+import {
+  FIELD_ORDER,
+  toPaymentRequest,
+  validateCard,
+} from "../lib/cardValidation.js";
+import {
+  formatExpiry,
+  formatPan,
+  formatSecurityCode,
+} from "../lib/inputMasks.js";
 import { fieldMessage, messages } from "../lib/messages.js";
 import CardBrands from "./CardBrands.jsx";
 
 const EMPTY = { pan: "", expiry: "", securityCode: "", cardHolderName: "" };
+
+const MASKS = {
+  pan: formatPan,
+  expiry: formatExpiry,
+  securityCode: formatSecurityCode,
+  cardHolderName: (value) => value,
+};
 
 function inputClass(hasError) {
   return `mt-1 block w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 ${
@@ -39,29 +56,52 @@ export default function CardForm({
 }) {
   const uid = useId();
   const [card, setCard] = useState(EMPTY);
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [shownAt] = useState(() => new Date());
+
   const brand = detectBrand(card.pan);
-
-  const update = (key) => (event) => {
-    const { value } = event.target;
-    setCard((current) => ({ ...current, [key]: value }));
-  };
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (submitting) {
-      return;
-    }
-    onSubmit(card);
-  };
-
-  const error = (key) => (fieldErrors[key] ? fieldMessage(key) : null);
   const ids = {
     pan: `${uid}-pan`,
     expiry: `${uid}-expiry`,
     securityCode: `${uid}-code`,
     cardHolderName: `${uid}-name`,
   };
-  const describedBy = (key) => (error(key) ? `${ids[key]}-error` : undefined);
+
+  const errors = validateCard(card, shownAt);
+  const shownCode = (key) =>
+    touched[key] || submitted ? errors[key] : undefined;
+  const errorText = (key) => {
+    const code = shownCode(key);
+    return code ? fieldMessage(key, code) : null;
+  };
+  const describedBy = (key) =>
+    shownCode(key) ? `${ids[key]}-error` : undefined;
+
+  const banner =
+    notice ?? (Object.keys(fieldErrors).length > 0 ? "invalid" : null);
+
+  const update = (key) => (event) => {
+    const value = MASKS[key](event.target.value);
+    setCard((current) => ({ ...current, [key]: value }));
+  };
+  const touch = (key) => () =>
+    setTouched((current) => ({ ...current, [key]: true }));
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) {
+      return;
+    }
+    setSubmitted(true);
+    const current = validateCard(card, new Date());
+    const firstInvalid = FIELD_ORDER.find((key) => current[key]);
+    if (firstInvalid) {
+      document.getElementById(ids[firstInvalid])?.focus();
+      return;
+    }
+    onSubmit(toPaymentRequest(card));
+  };
 
   return (
     <form
@@ -74,16 +114,16 @@ export default function CardForm({
         <CardBrands accepted={acceptedBrands} active={brand} />
       </div>
 
-      {notice ? (
+      {banner ? (
         <p
           role="alert"
           className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
         >
-          {messages.notices[notice]}
+          {messages.notices[banner]}
         </p>
       ) : null}
 
-      <Field id={ids.pan} label={messages.form.pan} error={error("pan")}>
+      <Field id={ids.pan} label={messages.form.pan} error={errorText("pan")}>
         <input
           id={ids.pan}
           name="cc-number"
@@ -95,9 +135,10 @@ export default function CardForm({
           spellCheck={false}
           value={card.pan}
           onChange={update("pan")}
-          aria-invalid={Boolean(error("pan"))}
+          onBlur={touch("pan")}
+          aria-invalid={Boolean(shownCode("pan"))}
           aria-describedby={describedBy("pan")}
-          className={inputClass(Boolean(error("pan")))}
+          className={inputClass(Boolean(shownCode("pan")))}
         />
       </Field>
 
@@ -105,7 +146,7 @@ export default function CardForm({
         <Field
           id={ids.expiry}
           label={messages.form.expiry}
-          error={error("expiry")}
+          error={errorText("expiry")}
         >
           <input
             id={ids.expiry}
@@ -113,21 +154,22 @@ export default function CardForm({
             type="text"
             inputMode="numeric"
             autoComplete="cc-exp"
-            maxLength={5}
+            maxLength={7}
             placeholder="MM/YY"
             spellCheck={false}
             value={card.expiry}
             onChange={update("expiry")}
-            aria-invalid={Boolean(error("expiry"))}
+            onBlur={touch("expiry")}
+            aria-invalid={Boolean(shownCode("expiry"))}
             aria-describedby={describedBy("expiry")}
-            className={inputClass(Boolean(error("expiry")))}
+            className={inputClass(Boolean(shownCode("expiry")))}
           />
         </Field>
 
         <Field
           id={ids.securityCode}
           label={messages.form.securityCode}
-          error={error("securityCode")}
+          error={errorText("securityCode")}
         >
           <input
             id={ids.securityCode}
@@ -139,9 +181,10 @@ export default function CardForm({
             placeholder="•••"
             value={card.securityCode}
             onChange={update("securityCode")}
-            aria-invalid={Boolean(error("securityCode"))}
+            onBlur={touch("securityCode")}
+            aria-invalid={Boolean(shownCode("securityCode"))}
             aria-describedby={describedBy("securityCode")}
-            className={inputClass(Boolean(error("securityCode")))}
+            className={inputClass(Boolean(shownCode("securityCode")))}
           />
         </Field>
       </div>
@@ -149,7 +192,7 @@ export default function CardForm({
       <Field
         id={ids.cardHolderName}
         label={messages.form.holder}
-        error={error("cardHolderName")}
+        error={errorText("cardHolderName")}
       >
         <input
           id={ids.cardHolderName}
@@ -160,9 +203,10 @@ export default function CardForm({
           spellCheck={false}
           value={card.cardHolderName}
           onChange={update("cardHolderName")}
-          aria-invalid={Boolean(error("cardHolderName"))}
+          onBlur={touch("cardHolderName")}
+          aria-invalid={Boolean(shownCode("cardHolderName"))}
           aria-describedby={describedBy("cardHolderName")}
-          className={inputClass(Boolean(error("cardHolderName")))}
+          className={`${inputClass(Boolean(shownCode("cardHolderName")))} uppercase`}
         />
       </Field>
 
