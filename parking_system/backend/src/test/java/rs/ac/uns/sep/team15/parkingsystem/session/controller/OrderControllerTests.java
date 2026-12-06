@@ -1,5 +1,6 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.controller;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -29,6 +30,8 @@ import rs.ac.uns.sep.team15.parkingsystem.support.TestVehicles;
 import rs.ac.uns.sep.team15.parkingsystem.user.UserRepository;
 import rs.ac.uns.sep.team15.parkingsystem.vehicle.VehicleRepository;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -139,11 +142,84 @@ class OrderControllerTests {
         mvc.perform(get("/api/orders/{id}", checkout())).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void listIsOwnNewestFirstAndPaged() throws Exception {
+        UUID first = checkout();
+        clock.advance(Duration.ofMinutes(1));
+        UUID second = checkout();
+        clock.advance(Duration.ofMinutes(1));
+        UUID third = checkout();
+        TestSessions.setOrderStatus(jdbc, first, "CANCELLED");
+        TestSessions.setOrderStatus(jdbc, second, "FAILED");
+        TestUser bob = TestUsers.create(users);
+        UUID bobsCar = TestVehicles.create(vehicles, bob.id());
+        checkout(bob, bobsCar);
+        UUID sessionId = jdbc.queryForObject("select session_id from parking_orders where merchant_order_id = ?",
+                UUID.class, third);
+        String plate = vehicles.findById(car).orElseThrow().getLicensePlate();
+
+        mvc.perform(get("/api/orders").param("size", "2").with(alice.login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].merchantOrderId").value(contains(third.toString(), second.toString())))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].type").value("INITIAL"))
+                .andExpect(jsonPath("$.items[0].status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.items[0].amount.amount").value("100.00"))
+                .andExpect(jsonPath("$.items[0].amount.currency").value("RSD"))
+                .andExpect(jsonPath("$.items[0].durationMin").value(60))
+                .andExpect(jsonPath("$.items[0].createdAt").value("2027-01-18T16:32:00Z"))
+                .andExpect(jsonPath("$.items[0].paidAt").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].pspTransactionId").value("psp-" + third))
+                .andExpect(jsonPath("$.items[0].sessionId").value(sessionId.toString()))
+                .andExpect(jsonPath("$.items[0].zoneName").value("Green zone"))
+                .andExpect(jsonPath("$.items[0].licensePlate").value(plate))
+                .andExpect(jsonPath("$.items[1].status").value("FAILED"));
+        mvc.perform(get("/api/orders").param("size", "2").param("page", "1").with(alice.login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].merchantOrderId").value(contains(first.toString())))
+                .andExpect(jsonPath("$.items[0].status").value("CANCELLED"));
+    }
+
+    @Test
+    void listPageSizeIsBounded() throws Exception {
+        checkout();
+
+        mvc.perform(get("/api/orders").param("size", "1000").with(alice.login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(50));
+        mvc.perform(get("/api/orders").param("page", "-1").with(alice.login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.items", hasSize(1)));
+    }
+
+    @Test
+    void listIgnoresClientSort() throws Exception {
+        UUID older = checkout();
+        clock.advance(Duration.ofMinutes(1));
+        UUID newer = checkout();
+
+        mvc.perform(get("/api/orders").param("sort", "user.passwordHash,asc").with(alice.login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].merchantOrderId").value(contains(newer.toString(), older.toString())));
+    }
+
+    @Test
+    void listRequiresLogin() throws Exception {
+        mvc.perform(get("/api/orders")).andExpect(status().isUnauthorized());
+    }
+
     private UUID checkout() throws Exception {
-        String json = mvc.perform(post("/api/sessions").with(alice.login()).with(csrf())
+        return checkout(alice, car);
+    }
+
+    private UUID checkout(TestUser user, UUID vehicleId) throws Exception {
+        String json = mvc.perform(post("/api/sessions").with(user.login()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"zoneId\":\"a0000000-0000-4000-8000-000000000003\",\"vehicleId\":\"%s\",\"durationMin\":60,\"expectedPrice\":{\"amount\":\"100.00\",\"currency\":\"RSD\"},\"idempotencyKey\":\"%s\"}"
-                                .formatted(car, UUID.randomUUID())))
+                                .formatted(vehicleId, UUID.randomUUID())))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(json, "$.merchantOrderId"));

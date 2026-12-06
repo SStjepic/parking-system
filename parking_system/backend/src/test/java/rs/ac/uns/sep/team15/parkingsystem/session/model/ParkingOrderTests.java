@@ -155,4 +155,47 @@ class ParkingOrderTests {
 
         assertThat(order.getPaidAt()).isEqualTo(NOW);
     }
+
+    @Test
+    void cancelAbandonedClosesACreatedOrder() {
+        StatusHistory row = order.cancelAbandoned("ORDER_TTL", NOW);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getUpdatedAt()).isEqualTo(NOW);
+        assertThat(row.getEntityType()).isEqualTo(StatusHistory.ORDER);
+        assertThat(row.getOldStatus()).isEqualTo("CREATED");
+        assertThat(row.getNewStatus()).isEqualTo("CANCELLED");
+        assertThat(row.getReason()).isEqualTo("ORDER_TTL");
+        assertThat(row.getActor()).isNull();
+        assertThat(row.getChangedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void cancelAbandonedNeverTouchesAPendingOrder() {
+        order.acknowledge("psp-1", "PSP_INIT", actor, NOW);
+
+        assertThatThrownBy(() -> order.cancelAbandoned("ORDER_TTL", NOW.plusSeconds(60)))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(order.getUpdatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void cancelAbandonedNeverTouchesAClosedOrder() {
+        ParkingOrder failed = newOrder();
+        failed.fail("psp-1", "PSP_FAILED", NOW);
+        order.markPaid("psp-2", NOW, "PSP_SUCCESS", NOW);
+
+        assertThatThrownBy(() -> order.cancelAbandoned("ORDER_TTL", NOW)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> failed.cancelAbandoned("ORDER_TTL", NOW)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(failed.getStatus()).isEqualTo(OrderStatus.FAILED);
+    }
+
+    private ParkingOrder newOrder() {
+        return new ParkingOrder(session, actor, OrderType.INITIAL, 60, new Money(new BigDecimal("100.00"), "RSD"),
+                UUID.randomUUID(), UUID.randomUUID(), CREATED_AT);
+    }
 }

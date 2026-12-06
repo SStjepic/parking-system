@@ -1,8 +1,13 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.repository;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -23,4 +28,31 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSession, 
               and s.startTime < :end and s.endTime > :start
             """)
     boolean existsOverlap(UUID vehicleId, Instant start, Instant end);
+
+    @Query("select s.id from ParkingSession s where s.status = :status and s.endTime <= :now")
+    List<UUID> findIdsEndedBy(SessionStatus status, Instant now);
+
+    @EntityGraph(attributePaths = {"zone", "vehicle"})
+    List<ParkingSession> findByUserIdAndStatusAndEndTimeAfterOrderByEndTimeAsc(UUID userId, SessionStatus status,
+                                                                                Instant now);
+
+    /** Sessions that held paid time and ended. Never-started ones (cancelled, pending) aren't history. */
+    @EntityGraph(attributePaths = {"zone", "vehicle"})
+    @Query(value = """
+            select s from ParkingSession s
+            where s.user.id = :userId
+              and s.status in (rs.ac.uns.sep.team15.parkingsystem.session.model.SessionStatus.ACTIVE,
+                               rs.ac.uns.sep.team15.parkingsystem.session.model.SessionStatus.EXPIRED)
+              and s.endTime <= :now
+            """, countQuery = """
+            select count(s) from ParkingSession s
+            where s.user.id = :userId
+              and s.status in (rs.ac.uns.sep.team15.parkingsystem.session.model.SessionStatus.ACTIVE,
+                               rs.ac.uns.sep.team15.parkingsystem.session.model.SessionStatus.EXPIRED)
+              and s.endTime <= :now
+            """)
+    Page<ParkingSession> findHistory(UUID userId, Instant now, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"zone", "vehicle"})
+    Optional<ParkingSession> findByIdAndUserId(UUID id, UUID userId);
 }

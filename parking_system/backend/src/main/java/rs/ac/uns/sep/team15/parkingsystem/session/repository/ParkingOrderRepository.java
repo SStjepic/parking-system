@@ -1,13 +1,19 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
+import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingOrder;
 
 public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID> {
@@ -24,4 +30,13 @@ public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID
 
     @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
     Optional<ParkingOrder> findByMerchantOrderIdAndUserId(UUID merchantOrderId, UUID userId);
+
+    @Query("select o.id from ParkingOrder o where o.status = :status and o.createdAt <= :cutoff")
+    List<UUID> findIdsCreatedBy(OrderStatus status, Instant cutoff);
+
+    @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
+    Page<ParkingOrder> findByUserId(UUID userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
+    List<ParkingOrder> findBySessionIdOrderByCreatedAtAscIdAsc(UUID sessionId);
 }
