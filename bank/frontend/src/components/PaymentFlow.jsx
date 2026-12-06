@@ -23,6 +23,7 @@ export default function PaymentFlow({ paymentId, form }) {
         text={message.text}
         tone="error"
         live="alert"
+        autoFocus
       />
     );
   }
@@ -34,6 +35,7 @@ export default function PaymentFlow({ paymentId, form }) {
         text={messages.gone.text}
         tone="error"
         live="alert"
+        autoFocus
       />
     );
   }

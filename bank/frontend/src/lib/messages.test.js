@@ -4,6 +4,7 @@ import {
   fieldMessage,
   messageForError,
   messages,
+  redirectNotice,
   resultMessage,
 } from "./messages.js";
 
@@ -113,5 +114,26 @@ describe("fieldMessage", () => {
     ]) {
       assert.ok(messages.fieldDetails[code].length > 0, code);
     }
+  });
+});
+
+describe("redirectNotice", () => {
+  it("tells how many seconds are left", () => {
+    assert.match(redirectNotice(7), /7 s/);
+    assert.match(redirectNotice(1), /1 s/);
+  });
+});
+
+describe("texts that keep the customer from paying twice", () => {
+  it("tell a customer who lost the connection where to check the outcome", () => {
+    assert.match(messages.notices.network, /stranic[ua] prodavca/);
+  });
+
+  it("tell a customer who just paid where the outcome is", () => {
+    assert.match(messages.gone.text, /stranic[ui] prodavca/);
+  });
+
+  it("offer the customer a way on after every outcome", () => {
+    assert.ok(messages.result.continueNow.length > 0);
   });
 });

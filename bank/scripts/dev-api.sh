@@ -68,3 +68,9 @@ reverse_payment() {
   curl -s -w "\nHTTP %{http_code}\n" -X POST "$BANK_URL$path" -H "Content-Type: application/json" \
     -H "X-Merchant-Id: $PSP_ID" -H "X-Timestamp: $TS" -H "X-Signature: $SIG" -d "$body"
 }
+
+# payment_url [amount]  -> creates a payment and prints the address of the bank's payment page
+payment_url() {
+  new_payment "${1:-250.00}" > /dev/null
+  echo "http://localhost:5171/pay/$PAYMENT_ID"
+}

@@ -17,6 +17,7 @@ export default function PaymentPage({ paymentId }) {
         text={message.text}
         tone="error"
         live="alert"
+        autoFocus
       />
     );
   }

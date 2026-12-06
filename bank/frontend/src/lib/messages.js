@@ -38,7 +38,8 @@ export const messages = {
       "Ime sme da sadrži samo slova, razmak, tačku, apostrof i crticu (2–26 znakova).",
   },
   notices: {
-    network: "Nema veze sa bankom. Proverite vezu i pokušajte ponovo.",
+    network:
+      "Nema veze sa bankom. Podaci možda nisu stigli. Pokušajte ponovo. Ako se pojavi poruka da stranica više nije važeća, vratite se na stranicu prodavca da proverite ishod.",
     invalid: "Podaci nisu ispravni. Proverite polja i pokušajte ponovo.",
   },
   result: {
@@ -58,7 +59,7 @@ export const messages = {
       title: "Plaćanje nije izvršeno",
       text: "Vratite se na stranicu prodavca i pokrenite plaćanje ponovo.",
     },
-    continue: "Nastavi na stranicu prodavca",
+    continueNow: "Nastavi odmah",
   },
   notFound: {
     title: "Plaćanje nije pronađeno",
@@ -66,7 +67,7 @@ export const messages = {
   },
   gone: {
     title: "Ova stranica više nije važeća",
-    text: "Rok za plaćanje je istekao ili je pokušaj plaćanja već iskorišćen. Vratite se na stranicu prodavca i pokrenite plaćanje ponovo.",
+    text: "Rok za plaćanje je istekao ili je pokušaj plaćanja već iskorišćen. Ako ste upravo platili, ishod ćete videti na stranici prodavca. U suprotnom se vratite tamo i pokrenite plaćanje ponovo.",
   },
   network: {
     title: "Nema veze sa bankom",
@@ -110,4 +111,8 @@ export function resultMessage(result) {
 
 export function fieldMessage(field, code) {
   return messages.fieldDetails[code] ?? messages.fieldErrors[field] ?? null;
+}
+
+export function redirectNotice(seconds) {
+  return `Automatsko preusmeravanje na stranicu prodavca za ${seconds} s.`;
 }
