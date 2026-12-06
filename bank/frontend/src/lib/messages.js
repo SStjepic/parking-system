@@ -7,6 +7,47 @@ export const messages = {
     rate: "Kurs",
   },
   paymentTitle: "Plaćanje",
+  form: {
+    title: "Podaci kartice",
+    pan: "Broj kartice",
+    expiry: "Važi do (MM/YY)",
+    securityCode: "Sigurnosni kod (CVV)",
+    holder: "Ime na kartici",
+    acceptedCards: "Prihvaćene kartice",
+    pay: "Plati",
+    submitting: "Obrađujem plaćanje...",
+    timeLeft: "Preostalo vreme za plaćanje",
+    amountNote: "Iznos je određen unapred i ne može se menjati.",
+  },
+  fieldErrors: {
+    pan: "Broj kartice nije ispravan.",
+    expiry: "Datum nije ispravan. Unesite ga kao MM/YY.",
+    securityCode: "Sigurnosni kod ima 3 cifre.",
+    cardHolderName: "Ime na kartici nije ispravno.",
+  },
+  notices: {
+    network: "Nema veze sa bankom. Proverite vezu i pokušajte ponovo.",
+    invalid: "Podaci nisu ispravni. Proverite polja i pokušajte ponovo.",
+  },
+  result: {
+    success: {
+      title: "Plaćanje je uspešno",
+      text: "Sredstva su rezervisana. Vratite se na stranicu prodavca da biste nastavili.",
+    },
+    cardData: {
+      title: "Plaćanje nije izvršeno",
+      text: "Podaci kartice nisu ispravni. Pokušaj plaćanja je iskorišćen, pa se vratite na stranicu prodavca i pokrenite plaćanje ponovo.",
+    },
+    insufficientFunds: {
+      title: "Plaćanje nije izvršeno",
+      text: "Na računu nema dovoljno sredstava. Vratite se na stranicu prodavca i pokrenite plaćanje ponovo.",
+    },
+    failed: {
+      title: "Plaćanje nije izvršeno",
+      text: "Vratite se na stranicu prodavca i pokrenite plaćanje ponovo.",
+    },
+    continue: "Nastavi na stranicu prodavca",
+  },
   notFound: {
     title: "Plaćanje nije pronađeno",
     text: "Proverite adresu ili se vratite na stranicu prodavca i pokrenite plaćanje ponovo.",
@@ -21,7 +62,7 @@ export const messages = {
   },
   server: {
     title: "Došlo je do greške",
-    text: "Plaćanje trenutno nije moguće. Pokušajte ponovo za nekoliko trenutaka.",
+    text: "Plaćanje trenutno nije moguće. Ako ste već poslali podatke, vratite se na stranicu prodavca da proverite ishod.",
   },
   pageNotFound: {
     title: "Stranica nije pronađena",
@@ -40,4 +81,21 @@ export function messageForError(kind) {
     default:
       return messages.server;
   }
+}
+
+export function resultMessage(result) {
+  if (result?.outcome === "SUCCESS") {
+    return messages.result.success;
+  }
+  if (result?.reason === "CARD_DATA") {
+    return messages.result.cardData;
+  }
+  if (result?.reason === "INSUFFICIENT_FUNDS") {
+    return messages.result.insufficientFunds;
+  }
+  return messages.result.failed;
+}
+
+export function fieldMessage(field) {
+  return messages.fieldErrors[field] ?? null;
 }

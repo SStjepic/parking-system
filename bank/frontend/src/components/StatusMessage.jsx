@@ -1,6 +1,7 @@
 const TONES = {
   neutral: "border-slate-200 bg-white",
   error: "border-red-200 bg-red-50",
+  success: "border-green-200 bg-green-50",
 };
 
 export default function StatusMessage({
@@ -8,6 +9,7 @@ export default function StatusMessage({
   text,
   tone = "neutral",
   live = "status",
+  children,
 }) {
   return (
     <section
@@ -16,6 +18,7 @@ export default function StatusMessage({
     >
       <h1 className="text-lg font-semibold">{title}</h1>
       {text ? <p className="mt-2 text-sm text-slate-600">{text}</p> : null}
+      {children}
     </section>
   );
 }
