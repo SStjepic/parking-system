@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,6 +20,9 @@ import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
 import rs.ac.uns.sep.team15.bank.auth.filter.JsonErrorWriter;
 import rs.ac.uns.sep.team15.bank.auth.filter.PspAuthenticationFilter;
 import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.employee.repository.BankEmployeeRepository;
+import rs.ac.uns.sep.team15.bank.employee.security.EmployeeAuthenticationFilter;
+import rs.ac.uns.sep.team15.bank.employee.security.TokenService;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
 @Configuration
@@ -31,11 +35,14 @@ public class SecurityConfig {
             EncryptionService encryption,
             AuditService audit,
             Clock clock,
+            TokenService tokens,
+            BankEmployeeRepository employees,
             @Value("${app.psp-auth.tolerance-seconds}") long toleranceSeconds,
             @Value("${app.psp-auth.max-body-bytes}") int maxBodyBytes) throws Exception {
 
         PspAuthenticationFilter pspFilter =
                 new PspAuthenticationFilter(merchants, encryption, audit, clock, toleranceSeconds, maxBodyBytes);
+        EmployeeAuthenticationFilter employeeFilter = new EmployeeAuthenticationFilter(tokens, employees);
 
         return http
                 .cors(cors -> {})
@@ -47,10 +54,20 @@ public class SecurityConfig {
                                 .maxAgeInSeconds(31_536_000))
                         .frameOptions(f -> f.deny()))
                 .addFilterBefore(pspFilter, AuthorizationFilter.class)
+                .addFilterBefore(employeeFilter, AuthorizationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         .requestMatchers("/api/bank/pay/**").permitAll()
                         .requestMatchers("/api/bank/payments", "/api/bank/payments/**").hasRole("PSP")
+                        .requestMatchers(HttpMethod.POST, "/api/employee/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/employee/auth/password")
+                        .hasAnyAuthority("PHASE_PASSWORD_CHANGE", "FULL_ADMIN", "FULL_EMPLOYEE")
+                        .requestMatchers("/api/employee/auth/mfa/**")
+                        .hasAnyAuthority("PHASE_MFA_SETUP", "PHASE_MFA_PENDING")
+                        .requestMatchers(HttpMethod.GET, "/api/employee/me")
+                        .hasAnyAuthority("FULL_ADMIN", "FULL_EMPLOYEE")
+                        .requestMatchers("/api/employee/**").hasAuthority("FULL_EMPLOYEE")
+                        .requestMatchers("/api/admin/**").hasAuthority("FULL_ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((request, response, ex) ->
