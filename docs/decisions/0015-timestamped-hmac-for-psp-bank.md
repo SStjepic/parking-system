@@ -7,7 +7,7 @@
 
 ## Context
 
-The PSP calls the bank to initialize payments, query status and request reversals. The bank also sends asynchronous payment outcomes to the PSP. Both directions need merchant-scoped authentication, request integrity and replay resistance without coupling the systems' databases or sharing internal IDs ([ADR 0001](0001-business-identifiers-between-systems.md)). The implemented Bank endpoints and callback sender use HMAC; the PSP-side integration still needs agreement and implementation.
+The PSP calls the bank to initialize payments, query status and request reversals. The bank also sends asynchronous payment outcomes to the PSP. Both directions need merchant-scoped authentication, request integrity and freshness without coupling the systems' databases or sharing internal IDs ([ADR 0001](0001-business-identifiers-between-systems.md)). The implemented Bank endpoints and callback sender use HMAC; the PSP-side integration still needs agreement and implementation.
 
 ## Decision
 
@@ -26,6 +26,7 @@ The PSP calls the bank to initialize payments, query status and request reversal
 ## Consequences
 
 - Both systems must agree on byte-exact canonicalization, timestamp tolerance, key provisioning and rotation before production integration. Status-changing requests must remain idempotent so a fresh-signature retry is safe.
+- A request replayed inside the timestamp window is not blocked by a nonce cache; safety relies on init idempotency, idempotent reversal and read-only status lookup.
 - The bank implementation's unique merchant/STAN/timestamp key makes repeated initialization safe; callback consumers must deduplicate `eventId`.
 - HMAC does not encrypt PAN or other request contents in transit. HTTPS/TLS and safe key provisioning remain required; the bank's dev Compose profile currently lacks its required crypto-key and seed configuration.
 - The related HTTP contracts are [PSP → Bank](../api/psp-bank.md) and [Bank → PSP](../api/bank-psp.md).

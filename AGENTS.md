@@ -49,7 +49,7 @@ Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyw
 - Backend tests run on H2 (`MODE=PostgreSQL`, `test` profile) with Flyway migrations applied. Use `@SpringBootTest` with MockMvc for endpoint behavior and plain unit tests for pure logic (price calculation, Luhn checks, signature verification, state machines).
 - Tests never call another system or a real external service (PayPal, blockchain, exchange rates). Stub the HTTP client at the boundary.
 - Tests must be deterministic. Inject a `java.time.Clock` instead of calling `Instant.now()` in logic that depends on time (expiry, tariffs, payment URL TTL).
-- Frontends have no test runner yet. Lint and build must pass. Add Vitest only once a frontend has logic worth unit testing.
+- The Bank frontend uses Node's built-in test runner (`npm test`, `node --test`); Parking and PSP frontends currently have no test runner. Run available tests, lint and build for changed frontends.
 - `ERROR ... GlobalExceptionHandler : Internal server error` lines in test output are expected. `WebSetupTests` triggers them on purpose.
 
 ### Security (this is a payment system)
@@ -160,6 +160,9 @@ Add `-q` to see only failures. Reports are in `target/surefire-reports/`. Use `b
 `src`, `public` and config files hot-reload. Restart the frontend container after changing `package-lock.json`, so it reruns `npm ci`. Add or upgrade a dependency on the host (`npm install <pkg>` in the frontend dir) so `package-lock.json` is updated, then restart.
 
 ```sh
+docker compose exec bank-frontend npm test
+docker compose exec bank-frontend npm run lint
+docker compose exec bank-frontend npm run build
 docker compose exec parking-frontend npm run lint       # frontend container must be running
 docker compose exec parking-frontend npm run build
 docker compose restart parking-frontend
@@ -180,6 +183,7 @@ To reset one system's DB during development, drop its volume and start it again:
 ```sh
 cd parking_system/backend && ./mvnw test                     # or: ./mvnw spring-boot:run (needs the DB: docker compose up -d --wait parking-db)
 cd parking_system/frontend && npm ci && npm run lint && npm run build   # or: npm run dev
+cd bank/frontend && npm ci && npm test && npm run lint && npm run build
 ```
 
 ### Before you say a change is done
@@ -187,7 +191,7 @@ cd parking_system/frontend && npm ci && npm run lint && npm run build   # or: np
 Run the following for every system you touched:
 
 1. Backend: `docker compose run --rm --no-deps <system>-backend mvn -B test` passes.
-2. Frontend: `npm run lint` and `npm run build` pass.
+2. Frontend: available tests pass, and `npm run lint` and `npm run build` pass.
 3. If you changed runtime config, Compose, migrations or cross-system calls: `docker compose --profile all up --build --wait` succeeds.
 
 ## Git

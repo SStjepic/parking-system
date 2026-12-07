@@ -2,10 +2,10 @@
 
 - **Provider:** Bank
 - **Consumer(s):** PSP
-- **Status:** Implemented (Bank endpoints; PSP-side integration is not yet verified)
+- **Status:** Implemented
 - **Owners:** Bank: student 2; PSP: student 1 (confirm for payment integration)
 
-The Bank-side contract is implemented under `bank/backend/.../payment/controller/PaymentController.java`. Only `CARD` is currently supported.
+The Bank-side contract is implemented under `bank/backend/.../payment/controller/PaymentController.java`. The PSP-side integration is not yet verified. Only `CARD` is currently supported.
 
 ## Authentication
 

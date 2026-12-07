@@ -1,21 +1,22 @@
 # Bank card payments
 
 - **Owner:** student 2
-- **Systems:** Bank backend; PSP integration
-- **Status:** In progress (payment backend is implemented; the browser card form and runnable seeded development setup are not)
+- **Systems:** Bank backend and frontend; PSP integration
+- **Status:** In progress
 - **Spec:** Bank system; KT1 card payment and payment form validation; security requirements for bank payment
+
+The bank payment API and browser card form are implemented. The PSP callback receiver/integration and a runnable seeded Compose setup remain pending.
 
 ## Scope
 
 In:
 
 - PSP-authenticated payment initialization, status lookup and reversal.
-- Bank-hosted payment-form API, card validation, balance reservation and status callbacks.
+- Bank-hosted payment-form UI and API, card validation, balance reservation and status callbacks.
 - Merchant/customer/account/card test-data issuing, exchange-rate conversion and payment auditing.
 
 Out:
 
-- The React bank frontend is still the Vite scaffold; it has no payment-form route.
 - QR/IPS NBS processing, the bank mobile app and customer/staff login or MFA.
 - Settlement/crediting the seller: a successful card payment reserves the payer's RSD balance; it does not transfer funds to the payee account.
 
@@ -23,35 +24,38 @@ Out:
 
 1. The PSP calls `POST /api/bank/payments` with a signed request. The bank authenticates the merchant, checks the seller's tax ID and stores the payment amount, conversion rate and payee account.
 2. The bank returns a one-time `paymentId` and `paymentUrl`. The default form TTL is 10 minutes.
-3. The browser loads the payment form details from `GET /api/bank/pay/{paymentId}` and submits card data to `POST /api/bank/pay/{paymentId}/card`. These backend endpoints exist, but the bank frontend does not yet render or submit the form.
-4. The bank validates the card and atomically reserves the converted amount. The transaction moves from `CREATED` to `RESERVED` on success or `FAILED` on decline. Unused forms expire as `EXPIRED`.
-5. In the same database transaction as each reported status change, the bank stores a callback in its outbox. A background sender signs and retries the callback to the merchant's configured PSP URL.
-6. The PSP can also query status or reverse a `RESERVED` payment. A reversal releases the reservation and reports `REVERSED`.
+3. The browser opens `http://localhost:5171/pay/{paymentId}`. The React page fetches `GET /api/bank/pay/{paymentId}`, then displays seller, amount, exchange-rate details (for non-RSD), accepted card brands and remaining time.
+4. The payer enters card details. The UI masks input and validates the PAN, expiry, CVV and holder name for immediate feedback; the bank repeats authoritative validation through `POST /api/bank/pay/{paymentId}/card` and atomically reserves the converted amount. The transaction moves from `CREATED` to `RESERVED` on success or `FAILED` on decline. Unused forms expire as `EXPIRED`.
+5. The result page shows success/failure and offers a manual return action; it automatically redirects to the configured return URL after 10 seconds when the URL is HTTP(S) without embedded credentials.
+6. In the same database transaction as each reported status change, the bank stores a callback in its outbox. A background sender signs and retries the callback to the merchant's configured PSP URL.
+7. The PSP can also query status or reverse a `RESERVED` payment. A reversal releases the reservation and reports `REVERSED`.
 
 The system-to-system contracts are [PSP → Bank](../api/psp-bank.md) and [Bank → PSP](../api/bank-psp.md).
 
 ## Rules and validation
 
 - PSP identity is authenticated with a per-merchant HMAC key. Init idempotency is enforced by `(merchant, STAN, PSP timestamp)`: the same request replays the original response, while different data for that key conflicts.
-- Only `CARD` is supported by payment initialization. Amounts must be positive, use an allowed ISO currency (`RSD`, `EUR`, `USD`, `CHF`) and have no excess currency precision. Seller identity must resolve to an active business account.
+- Only `CARD` is supported by payment initialization. Amounts must be positive, use an allowed ISO currency (`RSD`, `EUR`, `USD`, `CHF`) and have no excess currency precision. The seller tax ID must resolve to a `BUSINESS` customer with an account; the authenticated PSP merchant must be active.
 - The bank converts the amount to RSD at initialization and stores the rate and rounded amount with the transaction. A later rate change cannot alter the reservation or reversal amount. Non-RSD payments require a fresh exchange rate (maximum age 24 hours); a middle-rate fallback applies the configured 2% margin.
 - A PAN is normalized by removing spaces and hyphens, then checked for 16 digits, supported brand and Luhn checksum. Expiry must be usable `MM/YY`; the security code must be three digits; holder name is normalized and validated. The entered card must match the issued card, expiry, derived CVV and holder name.
 - A syntactically valid card submission consumes the one allowed attempt even when the card is declined. Invalid form fields are rejected before the attempt is claimed.
+- Browser validation and masks are usability controls only; the backend remains authoritative. The frontend API client uses same-origin `/api` requests, omits credentials/referrer, disables caching, and times out after 15 seconds.
+- A network error after card submission can leave the outcome unknown. The UI does not automatically resubmit; the payer returns to the merchant to check payment status.
 - Transaction states are `CREATED → RESERVED | FAILED | EXPIRED` and `RESERVED → REVERSED`. `FAILED`, `EXPIRED` and `REVERSED` are final. Repeated reversal of an already reversed payment returns its existing status.
-- The bank returns a coarse card failure (`CARD_DATA`) to the browser and PSP; detailed card-validation failure reasons are not exposed.
+- The bank returns a coarse card failure (`CARD_DATA`) to the browser and `INVALID_CARD_DATA` to the PSP; detailed card-validation failure reasons are not exposed.
 
 ## Edge cases and special cases
 
 | Case | Handling |
 | --- | --- |
-| Duplicate initialization | Same merchant, STAN and PSP timestamp plus same transaction data returns the stored transaction; mismatched data returns 409. A database unique constraint handles concurrent requests. |
-| Stale or invalid PSP authentication | HMAC must be valid and `X-Timestamp` must be within 300 seconds; failures return 401. Inactive merchants return 403. |
-| Expired or already-used payment form | The browser endpoints return 410. A scheduled job expires unused forms and reports the final state. |
-| Invalid card data / insufficient funds | Invalid shape is a 400 validation response. A well-formed but declined card or insufficient balance is a 200 payment result with a coarse failure reason; no funds are reserved. |
-| Concurrent submissions or debits | Conditional transaction claims and atomic account reservations prevent a form being paid twice or an account being over-reserved. |
-| Callback recipient unavailable | The outbox retries non-2xx responses and transport failures with backoff, up to 10 attempts; the event then becomes `FAILED`. The PSP can query bank status. |
-| FX rate missing or stale | Non-RSD initialization fails with 503; no transaction is created with an unlocked or stale rate. |
-| Concurrent reversal | Conditional status transition releases the reservation once; repeated/concurrent calls return `REVERSED` when another call won. |
+| 1. Amount changes during payment | The bank stores the original amount, currency and RSD conversion at init; later status/callback and reversal use that same transaction. |
+| 2. Peer unavailable | An unavailable or stale FX rate fails init with 503. PSP callback failures are retried by the bank outbox, up to 10 attempts. |
+| 3. User abandons payment | The short-lived form expires; the scheduled job closes unused transactions as `EXPIRED` and queues a callback. |
+| 4. Double payment | Init is idempotent on merchant/STAN/timestamp; the form attempt is claimed once. Database constraints and conditional updates cover concurrent retries. |
+| 5. Delayed confirmation | PSP can query bank status independently of callback delivery; the bank retries callbacks. The PSP callback receiver is still unimplemented/agreement pending. |
+| 6. Concurrent parking extension | Out of scope for the Bank card-payment feature; parking owns session-extension locking and state rules. |
+| 7. Extension confirmed after session expiry | Out of scope for the Bank; the parking/PSP flow must request a reversal when its rules require it. The bank only reverses a currently `RESERVED` transaction. |
+| 8. Concurrent payments on one account | Conditional account reservation prevents the sum of concurrent payments from exceeding the available balance; verified by `PaymentConcurrencyFlowTest`. |
 
 ## Security
 
@@ -75,7 +79,7 @@ The bank backend requires the following Base64-encoded 32-byte keys; none has a 
 | `app.crypto.pan-hash-key` / `CRYPTO_PAN_HASH_KEY` | PAN lookup hash |
 | `app.crypto.cvv-key` / `CRYPTO_CVV_KEY` | CVV verification derivation |
 
-`BANK_FORM_BASE_URL` defaults to `http://localhost:5171/pay`; `PAYMENT_TTL_MINUTES` defaults to 10. FX settings and callback retry/timeout settings are in `bank/backend/src/main/resources/application.properties`. The optional seeder requires the `dev` profile, `app.seed.enabled=true`, and `app.seed.*` PSP/merchant properties. Compose currently provides neither the crypto keys nor seed properties, so the bank stack is not ready for a seeded manual demo.
+`BANK_FORM_BASE_URL` defaults to `http://localhost:5171/pay`; `PAYMENT_TTL_MINUTES` defaults to 10. FX settings and callback retry/timeout settings are in `bank/backend/src/main/resources/application.properties`. The optional seeder requires the `dev` profile, `app.seed.enabled=true`, and `app.seed.*` properties: `app.seed.psp.{name,tax-id,merchant-id,hmac-key,callback-url}`, `app.seed.parking.{name,tax-id}` and `app.seed.webshop.{name,tax-id}`. The PSP seed HMAC key is Base64-encoded; the helper's `PSP_KEY` must be the corresponding 32-byte value. Compose currently provides neither the crypto keys nor seed properties, so the bank stack is not ready for a seeded manual demo.
 
 ## How to try it locally
 
@@ -85,12 +89,24 @@ The backend tests use H2 in PostgreSQL mode, test fixtures and HTTP stubs; they 
 docker compose run --rm --no-deps bank-backend mvn -B test
 ```
 
-There is not yet a manual browser payment flow: `bank/frontend/src/App.jsx` is only a placeholder, and the Compose bank service lacks the required development keys and seed configuration. Do not copy real secrets or card values into test configuration or logs.
+For a manual run, first configure the Bank backend with local-only crypto keys and seed properties (the Compose service does not provide them), including `app.seed.enabled=true`. Then start the Bank profile and use Bash from the repository root:
+
+```bash
+docker compose --profile bank up --build --wait
+source bank/scripts/dev-api.sh
+card_payment_flow
+```
+
+This initializes a RSD 250 payment, fetches the bank form details, submits the fictional `rich@dev.local` dev card, and queries status. The function sets `PAYMENT_ID`, `PAYMENT_URL`, `STAN` and, on success, `GLOBAL_TRANSACTION_ID`; use `reverse_payment "$GLOBAL_TRANSACTION_ID"` to release the reservation. Other helpers are `new_payment`, `payment_form`, `card_payload`, `pay_card`, `payment_status` and `payment_url`. `BANK_URL` is restricted to localhost; `PSP_ID`, `PSP_KEY` and `SELLER_TAX_ID` must match the local seed. The test card payload stays in the shell variable and is not printed.
+
+For a browser test, use `payment_url` instead of `card_payment_flow`, open the printed URL at `http://localhost:5171/pay/{paymentId}`, and submit a fictional seeded card. The default return URL is `http://localhost:5173/payments/return`; the result page remains usable through its manual continue button if that PSP URL is unavailable. The dev seeder still prints synthetic PAN/CVV values to container logs so the helper can read the fixture; never use real secrets or card values in test configuration or logs.
 
 ## Tests
 
-- Card rules and security: `card/CardInputValidatorTest`, `card/LuhnUtilTest`, `payment/CardPaymentServiceTest`, `crypto/EncryptionServiceTest`, `crypto/PanHashServiceTest`, `crypto/CvvServiceTest`, `crypto/PanMaskerTest`.
+- Card rules and security: `card/CardInputValidatorTest`, `card/CardBrandDetectorTest`, `card/CardExpiryTest`, `card/CardHolderNameTest`, `card/LuhnUtilTest`, `payment/CardPaymentServiceTest`, `payment/ReturnUrlValidatorTest`, `crypto/EncryptionServiceTest`, `crypto/PanHashServiceTest`, `crypto/CvvServiceTest`, `crypto/PanMaskerTest`.
 - Payment lifecycle, API and failures: `payment/PaymentInitServiceTest`, `payment/PaymentStatusServiceTest`, `payment/PaymentReversalServiceTest`, `payment/PaymentExpiryServiceTest`, `payment/PaymentControllerTest`, `payment/PayControllerTest`, `payment/PaymentReversalControllerTest`, `payment/PaymentStatusControllerTest`.
 - Integration and concurrency: `payment/flow/CardPaymentFlowTest`, `payment/flow/PspSecurityFlowTest`, `payment/flow/PaymentConcurrencyFlowTest`, `payment/flow/CallbackEndToEndTest`.
-- Supporting behavior: `auth/PspAuthenticationFilterTest`, `callback/service/CallbackDeliveryServiceTest`, `fx/CurrencyConversionServiceTest`, `fx/ExchangeRateRefreshServiceTest`, `issuing/CardIssuingServiceTest`, `audit/AuditServiceTest`.
-- Known gap: no browser-level card-form test exists because that UI has not been implemented.
+- Supporting behavior: `auth/PspAuthenticationFilterTest`, `auth/PspSignatureTest`, `callback/service/CallbackDeliveryServiceTest`, `callback/service/CallbackPayloadFactoryTest`, `callback/service/CallbackBackoffTest`, `callback/transport/HttpCallbackTransportTest`, `fx/CurrencyConversionServiceTest`, `fx/ExchangeRateRefreshServiceTest`, `issuing/CardIssuingServiceTest`, `audit/AuditServiceTest`.
+- Frontend utility/API tests run with `npm test` (`node --test`): `src/api/bankApi.test.js` and tests under `src/lib/` cover requests/errors, card validation/masks/brands, countdown, formatting, messages, state, redirects and route parsing.
+- Frontend checks: `npm run lint` and `npm run build`.
+- Known gap: there is no browser-level end-to-end or React component test; the Node tests cover API and pure utility behavior.

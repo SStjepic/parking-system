@@ -9,7 +9,7 @@ Diagrams: [system design](diagrams/Sistemi%20elektronskog%20placanja-Dizajn%20si
 | Parking system | Merchant. Users find zones, register vehicles, buy and extend parking. | Users, vehicles, zones, tariffs, parking sessions, parking orders, notifications |
 | PSP (payment processor) | Intermediary between merchants and payment methods. Run by a super admin. Merchants subscribe to payment methods. | Clients (merchants), subscriptions, transactions, payment attempts, refunds, webhook deliveries, audit log |
 | PSP plugins | One service per payment method (bank card/QR, PayPal, crypto), each with its own DB. Not built yet. | Method-specific payment data |
-| Bank | Acquirer. All buyer and merchant accounts are in this bank. Hosts the card form; the mobile app pays QR codes. | Customers, accounts, cards, merchants, bank transactions, exchange rates |
+| Bank | Acquirer. All buyer and merchant accounts are in this bank. Hosts the card form; the planned mobile app will pay QR codes. | Customers, accounts, cards, merchants, bank transactions, exchange rates |
 | External | PayPal sandbox, a blockchain testnet, an exchange-rate API | — |
 
 The PSP is merchant-agnostic: the parking system is just one client, and any webshop must be able to integrate the same way.
@@ -24,7 +24,7 @@ The PSP is merchant-agnostic: the parking system is just one client, and any web
 6. The parking system verifies the signature, amount and currency, then activates or extends the session, or marks the order as failed. The user is redirected to the parking system's success, failed or error page.
 7. If payment succeeded but the session can't be activated or extended, the parking system requests a refund through the same payment method.
 
-The redirect in step 5 is a convenience only. State changes are driven by the webhook, and by the status query once one exists (see [open questions](open-questions.md)).
+The parking redirect in step 6 is a convenience only. Parking state changes are driven by the PSP webhook and, once its contract exists, the Parking → PSP status query (see [open questions](open-questions.md)). The separate PSP → Bank status query is implemented.
 
 ## Identifiers across systems
 
