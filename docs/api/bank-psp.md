@@ -2,12 +2,14 @@
 
 - **Provider:** PSP
 - **Consumer(s):** Bank
-- **Status:** Draft (Bank sender implemented; PSP callback receiver/contract remains to be agreed)
+- **Status:** Draft
 - **Owners:** PSP: student 1 (confirm); Bank: student 2
+
+The Bank sender is implemented; the PSP callback receiver and its contract remain to be agreed.
 
 ## Authentication
 
-The bank sends `X-Merchant-Id`, `X-Timestamp` (Unix epoch seconds), `X-Signature` (lowercase hex HMAC-SHA256) and `X-Event-Id`. The signature uses the merchant's shared HMAC key and covers `timestamp + "\nPOST\n" + raw callback path and query + "\n" + exact UTF-8 body`. The bank and PSP must verify signatures in constant time and reject stale timestamps; the PSP should use the same 300-second window as the Bank API. `X-Event-Id` is also present as JSON `eventId` and is the deduplication key.
+The bank sends `X-Merchant-Id`, `X-Timestamp` (Unix epoch seconds), `X-Signature` (lowercase hex HMAC-SHA256) and `X-Event-Id`. The signature uses the merchant's shared HMAC key and covers `timestamp + "\nPOST\n" + raw callback path and query + "\n" + exact UTF-8 body`. The PSP must verify signatures in constant time and reject stale timestamps; it should use the same 300-second window as the Bank API. `X-Event-Id` is also present as JSON `eventId` and is the deduplication key.
 
 ## Endpoints
 
@@ -29,7 +31,7 @@ Request:
 | `amount` | decimal string | yes | Original payment amount |
 | `currency` | string | yes | Original ISO currency |
 | `amountRsd` | decimal string | yes | Locked RSD reservation amount |
-| `failureReason` | string or null | yes | Coarse reason; e.g. `INVALID_CARD_DATA`, `INSUFFICIENT_FUNDS`, `FORM_EXPIRED`, `RATE_UNAVAILABLE`, `INTERNAL_ERROR` |
+| `failureReason` | string or null | yes | Coarse reason; e.g. `INVALID_CARD_DATA`, `INSUFFICIENT_FUNDS`, `FORM_EXPIRED`, `INTERNAL_ERROR` |
 
 Response: any `2xx` acknowledges delivery. The receiver must deduplicate repeated `eventId` values and not repeat side effects.
 

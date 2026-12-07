@@ -97,7 +97,8 @@ Networks follow the separate data ownership in
   access, simulating API communication between independently deployed systems.
   Internal API addresses are `http://bank-backend:8081`,
   `http://parking-backend:8082`, and `http://payment-processor-backend:8083`.
-  This network provides connectivity; no cross-system API clients exist yet.
+  The Bank exposes its signed PSP API and callback sender; the PSP-side consumer/
+  callback receiver and Parking ↔ PSP integration are not complete yet.
 - Each `*-db-access` forwarder joins its own `*-data` and `*-db-admin` networks
   and publishes only `127.0.0.1:543X`. This is necessary because Docker does not
   publish ports for containers attached only to internal networks. PostgreSQL
@@ -137,4 +138,13 @@ docker compose run --rm --no-deps payment-processor-backend mvn -B test
 ```
 
 Tests use an isolated H2 database and Flyway; normal startup uses PostgreSQL.
+
+The Bank frontend has unit tests using Node's built-in test runner. With the
+`bank-frontend` container running, run its tests, lint and production build:
+
+```sh
+docker compose exec bank-frontend npm test
+docker compose exec bank-frontend npm run lint
+docker compose exec bank-frontend npm run build
+```
 
