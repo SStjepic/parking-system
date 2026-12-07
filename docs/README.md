@@ -85,24 +85,6 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0018: Separate PSP bank identity from business sellers](decisions/0018-separate-psp-bank-identity-from-sellers.md)
 - [0019: Record employee account deposits as credit postings](decisions/0019-employee-account-deposits.md) (Proposed)
 - [0020: Separate Bank runtime and migration database roles](decisions/0020-bank-database-runtime-privileges.md)
-
-### API contracts
-
-- [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
-- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
-- [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; authentication page at `/customer`, customer data UI out of scope)
-- [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
-- [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
-- Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
-
-### Features
-
-- [Parking sessions](features/parking-sessions.md) (student 3)
-- [Bank card payments](features/bank-card-payment.md) (student 2)
-- [Bank business customer and PSP merchant onboarding](features/bank-business-and-psp-onboarding.md) (student 2)
-- [Bank personal account opening and card issuance](features/bank-personal-account-and-card-issuance.md) (student 2)
-- [Bank customer authentication and self-service API](features/bank-customer-authentication.md) (student 2)
-- [Bank employee administration](features/bank-employee-administration.md) (student 2)
-- [Bank employee web portal](features/bank-employee-web.md) (student 2)
-- [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)
-- [Bank public currency conversion](features/bank-public-currency-conversion.md) (student 2)
+- [0016: Expo Go mobile scaffold and replaceable local services](decisions/0015-bank-mobile-expo-and-mock-services.md)
+- [0017: Centralized English mobile content](decisions/0016-bank-mobile-english-content.md)
+- [0018: Bank mobile targets iOS and Android only](decisions/0017-bank-mobile-native-platforms-only.md)
