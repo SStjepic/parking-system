@@ -32,6 +32,8 @@ public class EncryptionService {
                 aesKey(properties.merchantKeyEncryptionKey(), "app.crypto.merchant-key-encryption-key"));
         keys.put(EncryptionPurpose.EMPLOYEE_TOTP_SECRET,
                 aesKey(properties.totpEncryptionKey(), "app.crypto.totp-encryption-key"));
+        keys.put(EncryptionPurpose.CUSTOMER_TOTP_SECRET,
+                aesKey(properties.customerTotpEncryptionKey(), "app.crypto.customer-totp-encryption-key"));
         SecretKey customerPiiKey = aesKey(properties.customerPiiEncryptionKey(), "app.crypto.customer-pii-encryption-key");
         keys.put(EncryptionPurpose.CUSTOMER_JMBG, customerPiiKey);
         keys.put(EncryptionPurpose.CUSTOMER_DOCUMENT_NUMBER, customerPiiKey);

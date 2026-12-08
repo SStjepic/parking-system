@@ -10,5 +10,6 @@ public record CryptoProperties(
         String panHashKey,
         String cvvKey,
         String customerPiiEncryptionKey,
-        String customerPiiHashKey) {
+        String customerPiiHashKey,
+        String customerTotpEncryptionKey) {
 }

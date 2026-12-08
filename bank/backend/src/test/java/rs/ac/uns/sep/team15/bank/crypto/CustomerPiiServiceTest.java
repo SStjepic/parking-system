@@ -17,7 +17,7 @@ class CustomerPiiServiceTest {
     private CustomerPiiService service(int hashKey) {
         CryptoProperties properties = new CryptoProperties(
                 CryptoTestKeys.key(1), CryptoTestKeys.key(2), CryptoTestKeys.key(3), CryptoTestKeys.key(4),
-                CryptoTestKeys.key(5), CryptoTestKeys.key(8), CryptoTestKeys.key(hashKey));
+                CryptoTestKeys.key(5), CryptoTestKeys.key(11), CryptoTestKeys.key(hashKey), CryptoTestKeys.key(13));
         return new CustomerPiiService(properties, new EncryptionService(properties));
     }
 

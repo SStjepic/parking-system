@@ -19,6 +19,8 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     List<Account> findByCustomerId(UUID customerId);
 
+    Optional<Account> findByIdAndCustomerId(UUID id, UUID customerId);
+
     @Modifying(flushAutomatically = true)
     @Query("update Account a set a.reservedBalance = a.reservedBalance + :amount, a.version = a.version + 1 "
             + "where a.id = :id and a.currency = 'RSD' and a.balance - a.reservedBalance >= :amount")

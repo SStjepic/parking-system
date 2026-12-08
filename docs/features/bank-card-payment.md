@@ -78,8 +78,11 @@ The bank backend requires the following Base64-encoded 32-byte keys; none has a 
 | `app.crypto.totp-encryption-key` / `CRYPTO_TOTP_ENCRYPTION_KEY` | TOTP secrets |
 | `app.crypto.pan-hash-key` / `CRYPTO_PAN_HASH_KEY` | PAN lookup hash |
 | `app.crypto.cvv-key` / `CRYPTO_CVV_KEY` | CVV verification derivation |
+| `app.crypto.customer-pii-encryption-key` / `CRYPTO_CUSTOMER_PII_ENCRYPTION_KEY` | JMBG and identity-document encryption |
+| `app.crypto.customer-pii-hash-key` / `CRYPTO_CUSTOMER_PII_HASH_KEY` | Keyed JMBG uniqueness digest |
+| `app.crypto.customer-totp-encryption-key` / `CRYPTO_CUSTOMER_TOTP_ENCRYPTION_KEY` | Customer TOTP secret encryption |
 
-`BANK_FORM_BASE_URL` defaults to `http://localhost:5171/pay`; `PAYMENT_TTL_MINUTES` defaults to 10. FX settings and callback retry/timeout settings are in `bank/backend/src/main/resources/application.properties`. The optional seeder requires the `dev` profile, `app.seed.enabled=true`, and `app.seed.*` properties: `app.seed.psp.{name,tax-id,merchant-id,hmac-key,callback-url}`, `app.seed.parking.{name,tax-id}` and `app.seed.webshop.{name,tax-id}`. The PSP seed HMAC key is Base64-encoded; the helper's `PSP_KEY` must be the corresponding 32-byte value. Compose currently provides neither the crypto keys nor seed properties, so the bank stack is not ready for a seeded manual demo.
+All eight crypto keys must be distinct. `CUSTOMER_JWT_SECRET` must also be set separately from `JWT_SECRET`. `BANK_FORM_BASE_URL` defaults to `http://localhost:5171/pay`; `PAYMENT_TTL_MINUTES` defaults to 10. FX settings and callback retry/timeout settings are in `bank/backend/src/main/resources/application.properties`. The optional seeder requires the `dev` profile, `app.seed.enabled=true`, and `app.seed.*` properties: `app.seed.psp.{name,tax-id,merchant-id,hmac-key,callback-url}`, `app.seed.parking.{name,tax-id}` and `app.seed.webshop.{name,tax-id}`. The PSP seed HMAC key is Base64-encoded; the helper's `PSP_KEY` must be the corresponding 32-byte value. Compose forwards the crypto and JWT variables but does not set secret values or seed properties, so the bank stack is not ready for a seeded manual demo by default.
 
 ## How to try it locally
 
@@ -89,7 +92,7 @@ The backend tests use H2 in PostgreSQL mode, test fixtures and HTTP stubs; they 
 docker compose run --rm --no-deps bank-backend mvn -B test
 ```
 
-For a manual run, first configure the Bank backend with local-only crypto keys and seed properties (the Compose service does not provide them), including `app.seed.enabled=true`. Then start the Bank profile and use Bash from the repository root:
+For a manual run, first configure the Bank backend with local-only crypto/JWT keys and seed properties (Compose forwards the variables but does not provide their values), including `app.seed.enabled=true`. Then start the Bank profile and use Bash from the repository root:
 
 ```bash
 docker compose --profile bank up --build --wait

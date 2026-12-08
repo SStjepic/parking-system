@@ -13,7 +13,8 @@ class PanHashServiceTest {
     private PanHashService service(int panHashKeyFill) {
         return new PanHashService(new CryptoProperties(
                 CryptoTestKeys.key(1), CryptoTestKeys.key(2), CryptoTestKeys.key(3),
-                CryptoTestKeys.key(panHashKeyFill), CryptoTestKeys.key(5), CryptoTestKeys.key(6), CryptoTestKeys.key(7)));
+                CryptoTestKeys.key(panHashKeyFill), CryptoTestKeys.key(5), CryptoTestKeys.key(6), CryptoTestKeys.key(7),
+                CryptoTestKeys.key(13)));
     }
 
     @Test

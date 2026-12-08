@@ -2,10 +2,10 @@
 
 - **Owner:** student 2
 - **Systems:** Bank backend
-- **Status:** In progress
+- **Status:** Done
 - **Spec:** Bank employee operations; personal account opening and card issuing
 
-Employee account opening and card issuance are implemented. Customer login/MFA and customer-facing account/card reads are separate work and are not available yet.
+Employee account opening and card issuance are implemented. Customer login/MFA and customer-facing account/card reads are implemented separately; see [Bank customer authentication](bank-customer-authentication.md).
 
 ## Scope
 
@@ -17,7 +17,7 @@ In:
 
 Out:
 
-- Business accounts, non-RSD accounts, customer authentication, and customer self-service reads.
+- Business accounts, non-RSD accounts, customer-initiated account opening, and customer web/mobile UI.
 - Re-reading or recovering PAN/CVV after the issuance response.
 
 ## Flow
@@ -58,7 +58,7 @@ All fields in this request are required. JMBG must be 13 digits with a valid che
 - Both routes require a full employee or admin authority; other routes remain deny-by-default.
 - First and last name, nationality, country, city, street, street number, postal code, email and phone number are required and have explicit size/format validation. Email is trimmed and lowercased; other text values are trimmed before storage. The stored `fullName` is composed from first and last name.
 - JMBG is required, must contain 13 digits, pass its check digit and agree with the date of birth. Birth date must be in the past; document expiry must be in the future. The document type must be `IDENTITY_CARD` or `PASSPORT`; document number must be 1–32 allowed alphanumeric/separator characters.
-- Duplicate email or JMBG returns `409 Conflict`. The temporary password is not returned again; no customer password-reset endpoint exists yet, so a lost response cannot be recovered through this API.
+- Duplicate email or JMBG returns `409 Conflict`. The temporary password is returned only once; the customer must change it at first login. No customer password-reset or recovery endpoint exists yet, so a lost response cannot be recovered through this API.
 - Legacy and seeded customers may have null identity-detail columns; this endpoint requires the complete set for every newly opened personal account.
 - Card requests require a non-null supported brand and a UUID `Idempotency-Key`. The key is unique in the database; a duplicate returns `409 Conflict`.
 - Cards can only be issued to an existing individual RSD account. A missing account returns `404`; unsupported brands or ineligible accounts return `400`.
@@ -87,7 +87,7 @@ All fields in this request are required. JMBG must be 13 digits with a valid che
 
 ## Configuration
 
-Card issuance uses the bank crypto keys and card-generation services documented in [Bank card payments](bank-card-payment.md#configuration). Personal account opening additionally requires two distinct 32-byte Base64 environment keys: `CRYPTO_CUSTOMER_PII_ENCRYPTION_KEY` and `CRYPTO_CUSTOMER_PII_HASH_KEY`. The Compose service forwards these variables; do not commit their values. Customer login is not available until the customer-auth feature is implemented.
+Card issuance uses the bank crypto keys and card-generation services documented in [Bank card payments](bank-card-payment.md#configuration). Personal account opening additionally requires two distinct 32-byte Base64 environment keys: `CRYPTO_CUSTOMER_PII_ENCRYPTION_KEY` and `CRYPTO_CUSTOMER_PII_HASH_KEY`. The Compose service forwards these variables; do not commit their values. Customer login configuration is documented in [Bank customer authentication](bank-customer-authentication.md#configuration).
 
 ## How to try it locally
 

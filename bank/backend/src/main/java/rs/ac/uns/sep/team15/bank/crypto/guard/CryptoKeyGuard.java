@@ -18,7 +18,8 @@ public class CryptoKeyGuard {
                 String.valueOf(properties.panHashKey()),
                 String.valueOf(properties.cvvKey()),
                 String.valueOf(properties.customerPiiEncryptionKey()),
-                String.valueOf(properties.customerPiiHashKey()));
+                String.valueOf(properties.customerPiiHashKey()),
+                String.valueOf(properties.customerTotpEncryptionKey()));
         Set<String> seen = new HashSet<>();
         for (String key : keys) {
             String trimmed = key.trim();

@@ -19,7 +19,8 @@ public class DevKeyGuard {
             "ZGV2LW9ubHktcGFuLWhhc2gta2V5LTMyLWJ5dGVzISE=",
             "ZGV2LW9ubHktY3Z2LWRlcml2ZS1rZXktMzJieXRlcyE=",
             "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=",
-            "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=");
+            "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+            "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=");
 
     public DevKeyGuard(CryptoProperties properties, Environment environment) {
         if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
@@ -32,7 +33,8 @@ public class DevKeyGuard {
                 String.valueOf(properties.panHashKey()),
                 String.valueOf(properties.cvvKey()),
                 String.valueOf(properties.customerPiiEncryptionKey()),
-                String.valueOf(properties.customerPiiHashKey()));
+                String.valueOf(properties.customerPiiHashKey()),
+                String.valueOf(properties.customerTotpEncryptionKey()));
         for (String key : configured) {
             if (KNOWN_DEV_KEYS.contains(key.trim())) {
                 throw new IllegalStateException(

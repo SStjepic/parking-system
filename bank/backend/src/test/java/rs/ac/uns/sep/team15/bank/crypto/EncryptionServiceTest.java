@@ -64,7 +64,8 @@ class EncryptionServiceTest {
     void wrongKeyIsRejected() {
         EncryptionService other = new EncryptionService(new CryptoProperties(
                 CryptoTestKeys.key(9), CryptoTestKeys.key(2), CryptoTestKeys.key(3),
-                CryptoTestKeys.key(4), CryptoTestKeys.key(5), CryptoTestKeys.key(6), CryptoTestKeys.key(7)));
+                CryptoTestKeys.key(4), CryptoTestKeys.key(5), CryptoTestKeys.key(6), CryptoTestKeys.key(7),
+                CryptoTestKeys.key(13)));
         String encrypted = service.encrypt(EncryptionPurpose.CARD_PAN, "hash-1", PAN);
         assertThrows(IllegalArgumentException.class,
                 () -> other.decrypt(EncryptionPurpose.CARD_PAN, "hash-1", encrypted));
@@ -98,14 +99,15 @@ class EncryptionServiceTest {
         String good5 = CryptoTestKeys.key(5);
         String good6 = CryptoTestKeys.key(6);
         String good7 = CryptoTestKeys.key(7);
+        String good8 = CryptoTestKeys.key(13);
 
         assertThrows(IllegalStateException.class, () -> new EncryptionService(
-                new CryptoProperties(shortKey, good2, good3, good4, good5, good6, good7)));
+                new CryptoProperties(shortKey, good2, good3, good4, good5, good6, good7, good8)));
         assertThrows(IllegalStateException.class, () -> new EncryptionService(
-                new CryptoProperties(good1, "", good3, good4, good5, good6, good7)));
+                new CryptoProperties(good1, "", good3, good4, good5, good6, good7, good8)));
         assertThrows(IllegalStateException.class, () -> new EncryptionService(
-                new CryptoProperties(good1, good2, "not base64!!", good4, good5, good6, good7)));
+                new CryptoProperties(good1, good2, "not base64!!", good4, good5, good6, good7, good8)));
         assertThrows(IllegalStateException.class, () -> new EncryptionService(
-                new CryptoProperties(good1, good2, null, good4, good5, good6, good7)));
+                new CryptoProperties(good1, good2, null, good4, good5, good6, good7, good8)));
     }
 }

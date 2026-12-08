@@ -23,12 +23,16 @@ Until this contract exists, the parking system implements against the assumption
 
 - Location in the repo (e.g. `bank/mobile/`), Expo or bare React Native, and how it runs in the dev setup.
 - How a device or emulator reaches the bank backend. It runs outside Docker and needs the host's IP rather than `localhost`, and HTTPS later.
-- Who can log in, and whether MFA applies to the mobile login.
+- The customer API now permits active individual customers and requires TOTP MFA ([API contract](api/bank-customer.md)); confirm the mobile client's location, dev setup and device-to-backend connectivity when that UI is scoped.
+
+## Bank authentication boundary
+
+- [ADR 0017](decisions/0017-separate-bank-customer-authentication.md) is `Proposed`; team review is needed for separate customer/employee principals and JWT keys. Affects: students 1, 2 and 4.
 
 ## Bank card payment integration
 
 - The Bank implements its PSP API and callback sender, but the PSP callback receiver and the mapping of bank `RESERVED` to the PSP's final payment status are not implemented/agreed. Agree the receiver URL, signature verification, idempotency on `eventId`, and status/error mapping before end-to-end integration. Affects: students 1 and 2.
-- The bank dev Compose service does not provide the five required `CRYPTO_*` keys or `app.seed.*` properties; the optional seed data therefore cannot be used from the documented stack as-is. Agree a safe local-only setup and test-data procedure without committing secrets. Affects: student 2.
+- The bank dev Compose service forwards the eight required `CRYPTO_*` keys and separate JWT secrets, but does not set their values or `app.seed.*` properties; optional seed data therefore cannot be used from the documented stack as-is. Agree a safe local-only setup and test-data procedure without committing secrets. Affects: student 2.
 - The bank dev seeder logs synthetic full PAN and CVV values (`DevDataSeeder#printTestCards`). Remove or redesign this output before using any environment with real card data; PCI DSS 3.3/3.4 remain partial. Affects: student 2 and the team.
 - The bank accepts a `returnUrl` from the authenticated PSP request and checks URI syntax, but does not enforce an allowlist. Confirm that the PSP supplies it only from server-side merchant configuration and agree whether the bank also needs an allowlist. Affects: students 1 and 2.
 
