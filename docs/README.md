@@ -91,3 +91,4 @@ Create a feature doc when you start a feature, and keep it current until the fea
 
 - [Parking sessions](features/parking-sessions.md) (student 3)
 - [Bank card payments](features/bank-card-payment.md) (student 2)
+- [Bank employee administration](features/bank-employee-administration.md) (student 2)

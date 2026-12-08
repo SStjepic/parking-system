@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.bank.employee.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,8 @@ import rs.ac.uns.sep.team15.bank.employee.model.EmployeeRole;
 public interface BankEmployeeRepository extends JpaRepository<BankEmployee, UUID> {
 
     Optional<BankEmployee> findByEmail(String email);
+
+    List<BankEmployee> findAllByOrderByEmailAsc();
 
     boolean existsByEmail(String email);
 

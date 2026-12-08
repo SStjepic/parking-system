@@ -27,23 +27,23 @@ The spec requires the complete requirements 3, 4 and 7, plus requirements 8 (wit
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
 | 7.2 | Role-based access, deny by default (PSP: `SUPER_ADMIN`, `CLIENT`) | PSP | | planned |
-| 7.2 | Users/callers can access only resources in their scope | Parking, Bank | Parking vehicles: `parking_system/.../vehicle/VehicleRepository.java` (`findByIdAndUserIdAndDeletedFalse`, `findByUserIdAndDeletedFalseOrderByLicensePlate`), `VehicleService`, `VehicleControllerTests`. Bank PSP calls: `bank/.../auth/filter/PspAuthenticationFilter.java`, `payment/service/PaymentStatusService.java` and `PaymentReversalService.java` scope transactions to the authenticated merchant; bank customer/account access controls are not implemented. | partial |
+| 7.2 | Users/callers can access only resources in their scope | Parking, Bank | Parking vehicles: `parking_system/.../vehicle/VehicleRepository.java` (`findByIdAndUserIdAndDeletedFalse`, `findByUserIdAndDeletedFalseOrderByLicensePlate`), `VehicleService`, `VehicleControllerTests`. Bank PSP calls: `bank/.../auth/filter/PspAuthenticationFilter.java`, `payment/service/PaymentStatusService.java` and `PaymentReversalService.java` scope transactions to the authenticated merchant. Bank employee administration is restricted by `employee/security/EmployeeAuthenticationFilter.java` and `config/SecurityConfig.java`; customer/account APIs remain pending. | partial |
 | 7.2 | Deny by default: every endpoint except register, login, CSRF bootstrap, health and `/error` requires login | Parking | `parking_system/.../config/SecurityConfig.java`, `WebSetupTests#deniesAnonymousByDefault` | done |
 
 ## Requirement 8: Identify users and authenticate access
 
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
-| 8.3 | Passwords hashed with BCrypt/Argon2, with a password policy | Bank, PSP | | planned |
+| 8.3 | Passwords hashed with BCrypt/Argon2, with a password policy | Bank, PSP | Bank employees: `employee/service/PasswordHasher.java`, `PasswordPolicy.java`, `EmployeeAuthService.java` and `EmployeeAdminService.java`; customer auth remains pending. PSP controls remain pending. | partial |
 | 8.3.5 | Forced password change on a new PSP client's first login | PSP | | planned |
-| 8.4 | MFA with TOTP from an authenticator app ([ADR 0008](../decisions/0008-mfa-with-authenticator-apps.md)) | PSP, Bank | | planned |
+| 8.4 | MFA with TOTP from an authenticator app ([ADR 0008](../decisions/0008-mfa-with-authenticator-apps.md)) | PSP, Bank | Bank employees: `auth/mfa/TotpService.java`, `employee/service/EmployeeMfaService.java` and `EmployeeStepUpService.java`; admin mutations require a fresh, one-use TOTP step. Customer auth and PSP MFA remain pending. | partial |
 | 8.6 | Merchant API keys and service credentials are protected at rest and never exposed in code or logs | Bank, PSP, Parking | Bank encrypts merchant HMAC keys at rest with `crypto/service/EncryptionService.java`; PSP and Parking controls remain to be documented. Merchant-key provisioning/rotation is not yet a production workflow. | partial |
 
 ## Requirement 10: Log and monitor all access
 
 | Sub-req | Control | System | Where | Status |
 | --- | --- | --- | --- | --- |
-| 10.2 | Audit log of logins, admin actions and transaction status changes (actor, action, resource, IP, time) | PSP, Bank, Parking | Bank payment path: `bank/.../audit/service/AuditService.java`, `audit/model/AuditAction.java`, table `audit_event` (init, authentication failures, card submission, reserve/failure, expiry, reversal, status query and callback outcomes); bank staff/customer login and administration are not implemented. Parking logins, failures, lockouts, logouts and registrations: `parking_system/.../audit/AuditService.java`; parking status changes remain planned. | partial |
+| 10.2 | Audit log of logins, admin actions and transaction status changes (actor, action, resource, IP, time) | PSP, Bank, Parking | Bank records employee logins/MFA failures and employee lifecycle actions through `employee/service/EmployeeAuthService.java`, `EmployeeMfaService.java`, `EmployeeStepUpService.java`, `EmployeeAdminService.java` and `audit/service/AuditService.java`; payment lifecycle events are also audited. Customer login and PSP/parking status-change controls remain incomplete. Parking logins, failures, lockouts, logouts and registrations: `parking_system/.../audit/AuditService.java`; parking status changes remain planned. | partial |
 | 10.3 | Audit logs are protected from modification (append-only) | PSP, Bank | | planned |
 
 ## Hardening outside PCI DSS scope
