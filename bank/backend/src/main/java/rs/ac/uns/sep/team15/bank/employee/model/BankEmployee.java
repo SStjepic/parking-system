@@ -63,6 +63,9 @@ public class BankEmployee {
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
 
+    @Column(name = "mfa_failed_attempts", nullable = false)
+    private int mfaFailedAttempts;
+
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
