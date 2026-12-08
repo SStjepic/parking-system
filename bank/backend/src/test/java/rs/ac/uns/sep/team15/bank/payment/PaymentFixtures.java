@@ -88,10 +88,12 @@ public class PaymentFixtures {
     }
 
     public Merchant psp(byte[] hmacKey) {
+        BankCustomer pspCustomer = business("Fixture PSP");
+        account(pspCustomer, "0");
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId("MRC-F-" + UUID.randomUUID().toString().substring(0, 12));
         merchant.setName("Fixture PSP");
-        merchant.setAccount(account(business("Fixture PSP"), "0"));
+        merchant.setPspCustomer(pspCustomer);
         merchant.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY,
                 merchant.getPspMerchantId(), Base64.getEncoder().encodeToString(hmacKey)));
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");

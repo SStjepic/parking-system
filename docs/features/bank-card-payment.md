@@ -34,8 +34,8 @@ The system-to-system contracts are [PSP → Bank](../api/psp-bank.md) and [Bank 
 
 ## Rules and validation
 
-- PSP identity is authenticated with a per-merchant HMAC key. Init idempotency is enforced by `(merchant, STAN, PSP timestamp)`: the same request replays the original response, while different data for that key conflicts.
-- Only `CARD` is supported by payment initialization. Amounts must be positive, use an allowed ISO currency (`RSD`, `EUR`, `USD`, `CHF`) and have no excess currency precision. The seller tax ID must resolve to a `BUSINESS` customer with an account; the authenticated PSP merchant must be active.
+- PSP identity is authenticated with one per-PSP HMAC key. Init idempotency is enforced by `(PSP, STAN, PSP timestamp)`: the same request replays the original response, while different data for that key conflicts.
+- Only `CARD` is supported by payment initialization. Amounts must be positive, use an allowed ISO currency (`RSD`, `EUR`, `USD`, `CHF`) and have no excess currency precision. The seller tax ID must resolve to a `BUSINESS` customer with an account; the authenticated PSP must be active. A PSP may currently use its credentials for any registered business seller.
 - The bank converts the amount to RSD at initialization and stores the rate and rounded amount with the transaction. A later rate change cannot alter the reservation or reversal amount. Non-RSD payments require a fresh exchange rate (maximum age 24 hours); a middle-rate fallback applies the configured 2% margin.
 - A PAN is normalized by removing spaces and hyphens, then checked for 16 digits, supported brand and Luhn checksum. Expiry must be usable `MM/YY`; the security code must be three digits; holder name is normalized and validated. The entered card must match the issued card, expiry, derived CVV and holder name.
 - A syntactically valid card submission consumes the one allowed attempt even when the card is declined. Invalid form fields are rejected before the attempt is claimed.

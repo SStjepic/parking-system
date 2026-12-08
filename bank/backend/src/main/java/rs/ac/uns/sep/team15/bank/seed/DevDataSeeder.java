@@ -112,7 +112,8 @@ public class DevDataSeeder implements ApplicationRunner {
             Merchant created = new Merchant();
             created.setPspMerchantId(seed.merchantId());
             created.setName(seed.name());
-            created.setAccount(findOrCreateAccount(customer, "0.00"));
+            created.setPspCustomer(customer);
+            findOrCreateAccount(customer, "0.00");
             return created;
         });
         merchant.setHmacKeyCiphertext(

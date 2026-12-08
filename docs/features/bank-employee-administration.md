@@ -15,7 +15,7 @@ In:
 
 Out:
 
-- Employee web UI, business-customer onboarding and account/card issuance (planned later).
+- Employee web UI; business-customer onboarding and account/card issuance are covered by separate feature docs.
 - Admin creation or lifecycle management of another administrator; the API only manages `EMPLOYEE` accounts.
 
 ## Flow

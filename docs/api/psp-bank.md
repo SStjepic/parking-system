@@ -13,11 +13,13 @@ Every request under `/api/bank/payments` requires these headers:
 
 | Header | Value |
 | --- | --- |
-| `X-Merchant-Id` | Configured PSP merchant identifier |
+| `X-Merchant-Id` | Bank-issued identifier for the PSP's integration identity (one per PSP) |
 | `X-Timestamp` | Unix epoch seconds |
 | `X-Signature` | Lowercase hex HMAC-SHA256 |
 
-The signature covers UTF-8 bytes of `timestamp + "\n" + HTTP method + "\n" + raw path and query + "\n" + exact request body`. GET requests sign an empty body. The timestamp must be within 300 seconds of the bank clock. The bank compares signatures in constant time and scopes all records to the authenticated merchant. The merchant-specific 32-byte HMAC key is encrypted at rest by the bank.
+The signature covers UTF-8 bytes of `timestamp + "\n" + HTTP method + "\n" + raw path and query + "\n" + exact request body`. GET requests sign an empty body. The timestamp must be within 300 seconds of the bank clock. The bank compares signatures in constant time and scopes transactions to the authenticated PSP identity. The PSP-specific 32-byte HMAC key is encrypted at rest by the bank.
+
+The authenticated identity represents the PSP, not a seller. The PSP may send a different `sellerTaxId` for each payment; under the current Bank policy every registered business with an RSD account is eligible for every PSP, without a PSP-to-seller allowlist.
 
 ## Endpoints
 
@@ -30,7 +32,7 @@ Request:
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `merchantId` | string | yes | Must match `X-Merchant-Id` |
-| `sellerTaxId` | string | yes | Seller's business tax ID |
+| `sellerTaxId` | string | yes | PIB of the registered business receiving this payment; independent of the authenticated PSP identity |
 | `amount` | decimal string | yes | Positive amount; up to 13 integer and 6 fractional digits before currency-scale validation |
 | `currency` | string | yes | ISO 4217 code; bank configuration currently allows RSD, EUR, USD and CHF |
 | `stan` | string | yes | 1–32 letters, digits, `_` or `-` |
@@ -70,7 +72,7 @@ Response `200`:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `merchantId` | string | Authenticated merchant |
+| `merchantId` | string | Authenticated PSP integration identity |
 | `stan` | string | PSP transaction reference |
 | `pspTimestamp` | ISO-8601 instant | PSP transaction timestamp |
 | `status` | string | `CREATED`, `RESERVED`, `FAILED`, `EXPIRED` or `REVERSED` |
@@ -114,7 +116,7 @@ Request body (signed headers omitted):
 
 ```json
 {
-  "merchantId": "psp-demo",
+  "merchantId": "MRC-PSP-DEMO",
   "sellerTaxId": "123456789",
   "amount": "250.00",
   "currency": "RSD",

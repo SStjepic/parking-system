@@ -59,7 +59,8 @@ class DevDataSeederTest {
         assertEquals("MRC-DEV-PSP", merchant.getPspMerchantId());
         assertTrue(merchant.isActive());
         assertEquals(seed.callbackUrl(), merchant.getCallbackUrl());
-        assertEquals("RSD", merchant.getAccount().getCurrency());
+        assertEquals(seed.taxId(), merchant.getPspCustomer().getTaxId());
+        assertEquals("RSD", accountOf(DevDataSeeder.PSP_EMAIL).getCurrency());
         assertEquals(seed.hmacKey(), encryption.decrypt(
                 EncryptionPurpose.MERCHANT_HMAC_KEY, seed.merchantId(), merchant.getHmacKeyCiphertext()));
     }
@@ -68,8 +69,12 @@ class DevDataSeederTest {
     void legalEntitiesCanBeFoundByTaxIdAndHaveTheirOwnAccounts() {
         BankCustomer parking = customers.findByTaxId(seedProperties.parking().taxId()).orElseThrow();
         BankCustomer webshop = customers.findByTaxId(seedProperties.webshop().taxId()).orElseThrow();
+        BankCustomer psp = customers.findByTaxId(seedProperties.psp().taxId()).orElseThrow();
         assertEquals(CustomerType.BUSINESS, parking.getCustomerType());
         assertEquals(CustomerType.BUSINESS, webshop.getCustomerType());
+        assertEquals(CustomerType.BUSINESS, psp.getCustomerType());
+        assertNotEquals(psp.getId(), parking.getId());
+        assertNotEquals(psp.getId(), webshop.getId());
 
         Account parkingAccount = accounts.findByCustomerId(parking.getId()).get(0);
         Account webshopAccount = accounts.findByCustomerId(webshop.getId()).get(0);

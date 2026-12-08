@@ -1,0 +1,147 @@
+# Bank employee web client → Bank employee operations API
+
+- **Provider:** Bank backend
+- **Consumer(s):** Bank employee web client (planned in this repo)
+- **Status:** Implemented
+- **Owners:** student 2
+
+## Authentication
+
+Employee routes require a valid full employee or administrator bearer token. Merchant configuration routes require a full administrator token and a fresh, unused TOTP code in `X-Step-Up-Code` for every mutation. Employee and customer principals are separate; an employee token cannot access customer self-service data.
+
+## Endpoints
+
+### `POST /api/employee/businesses`
+
+Creates a business customer and its first RSD account. Idempotent: no; duplicate email or tax ID returns `409` rather than creating another customer/account.
+
+Call this endpoint separately for every legal entity. For a PSP and a parking service, create two different `BUSINESS` customers with their own PIB, email and RSD account.
+
+Request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `businessName` | string | yes | Legal/display name, 1–255 characters. |
+| `taxId` | string | yes | Serbian PIB; nine digits after optional spaces/hyphens are removed. |
+| `email` | string | yes | Valid email, at most 254 characters; trimmed and lowercased before storage. |
+
+Response `201 Created`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `customer.id` | UUID | New business customer identifier. |
+| `customer.businessName` | string | Stored business name. |
+| `customer.email` | string | Normalized email. |
+| `customer.taxId` | string | Canonical nine-digit PIB. |
+| `account.id` | UUID | New account identifier. |
+| `account.accountNumber` | string | Generated and validated bank account number. |
+| `account.currency` | string | Always `RSD`. |
+| `account.balance` | decimal | Initially zero. |
+
+The response uses `Cache-Control: no-store`; it does not include a temporary password. The new business account has zero reserved balance as well.
+
+Errors:
+
+| Status | When |
+| --- | --- |
+| `400` | Missing/invalid request fields or invalid PIB checksum. |
+| `401` | Missing or invalid employee token. |
+| `403` | Token lacks full employee/admin authority. |
+| `409` | Email or PIB already belongs to a bank customer. |
+
+### `POST /api/admin/merchants`
+
+Creates the Bank API identity for an already registered PSP customer. The PSP identity is separate from seller accounts and can be used to initiate payments for any registered business customer. Only one merchant credential is allowed per PSP. Idempotent: no.
+
+Headers: `Authorization: Bearer <full-admin-token>`, `X-Step-Up-Code: <fresh-six-digit-TOTP>`.
+
+Request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pspTaxId` | string | yes | PIB of the registered PSP `BUSINESS` customer with an RSD account. |
+| `callbackUrl` | string | yes | Absolute HTTP(S) URL, at most 512 characters; host required, user-info/fragment forbidden. |
+
+Response `201 Created`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `merchantId` | string | Generated identifier with the `MRC-` prefix. |
+| `name` | string | Registered PSP business name. |
+| `hmacKey` | string | Generated 32-byte Base64 HMAC key, returned once. |
+| `callbackUrl` | string | Configured Bank → PSP callback endpoint. |
+
+The response uses `Cache-Control: no-store`. The key is encrypted at rest; the API does not provide a key-read endpoint.
+
+Errors:
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid PIB/URL or no RSD account is available. |
+| `401` | Missing or invalid employee token. |
+| `403` | Caller is not a full admin, or step-up is missing, invalid, stale or replayed. |
+| `404` | PIB does not identify a registered business customer. |
+| `409` | The PSP already has a Bank merchant credential. |
+
+### `POST /api/admin/merchants/{merchantId}/key-rotation`
+
+Replaces the merchant's current HMAC key; the old key becomes invalid when the change commits. Idempotent: no; every successful request generates a different key.
+
+Headers: `Authorization: Bearer <full-admin-token>`, `X-Step-Up-Code: <fresh-six-digit-TOTP>`.
+
+Response `200 OK`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `merchantId` | string | The PSP merchant identifier. |
+| `hmacKey` | string | New 32-byte Base64 key, returned once. |
+
+The response uses `Cache-Control: no-store`.
+
+Errors:
+
+| Status | When |
+| --- | --- |
+| `401` | Missing or invalid employee token. |
+| `403` | Caller is not a full admin, or step-up is missing, invalid, stale or replayed. |
+| `404` | Merchant ID is unknown. |
+
+## Statuses and state transitions
+
+No additional customer or merchant lifecycle statuses are introduced. A key rotation replaces the single stored encrypted key; only the currently stored key authenticates PSP requests.
+
+## Timeouts, retries, failure handling
+
+These are synchronous Bank operations and make no outbound HTTP call. Create/rotation are not replayable: if a one-time credential response is lost, the old key cannot be recovered; an administrator must perform another rotation with a new TOTP step. Do not retry create blindly because it provisions another merchant ID.
+
+## Example
+
+Business account request:
+
+```json
+{
+  "businessName": "Parking Company",
+  "taxId": "123456788",
+  "email": "finance@parking.example"
+}
+```
+
+Merchant registration request:
+
+```json
+{
+  "pspTaxId": "123456788",
+  "callbackUrl": "https://psp.example.test/api/bank/callback"
+}
+```
+
+Merchant registration response:
+
+```json
+{
+  "merchantId": "MRC-ABCDEFGHJKLM",
+  "name": "Parking Company",
+  "hmacKey": "<one-time-generated-32-byte-base64-key>",
+  "callbackUrl": "https://psp.example.test/api/bank/callback"
+}
+```

@@ -2,10 +2,12 @@ package rs.ac.uns.sep.team15.bank;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,7 @@ import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
 import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
 import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
 import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
 import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 import rs.ac.uns.sep.team15.bank.payment.model.BankPaymentMethod;
@@ -45,8 +48,12 @@ class SchemaMappingTest {
     }
 
     private Account newAccount(String balance, String reserved, String currency) {
+        return newAccount(customers.saveAndFlush(newCustomer(CustomerType.INDIVIDUAL, null)), balance, reserved, currency);
+    }
+
+    private Account newAccount(BankCustomer customer, String balance, String reserved, String currency) {
         Account account = new Account();
-        account.setCustomer(customers.saveAndFlush(newCustomer(CustomerType.INDIVIDUAL, null)));
+        account.setCustomer(customer);
         account.setAccountNumber(UUID.randomUUID().toString().substring(0, 18));
         account.setCurrency(currency);
         account.setBalance(new BigDecimal(balance));
@@ -55,20 +62,27 @@ class SchemaMappingTest {
     }
 
     private Merchant newMerchant() {
+        String registration = String.format("%08d", ThreadLocalRandom.current().nextInt(10_000_001, 99_999_999));
+        BankCustomer psp = customers.saveAndFlush(newCustomer(CustomerType.BUSINESS,
+                registration + TaxIdValidator.checkDigit(registration)));
+        accounts.saveAndFlush(newAccount(psp, "0", "0", "RSD"));
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId("MRC-" + UUID.randomUUID().toString().substring(0, 12));
         merchant.setName("Test PSP");
-        merchant.setAccount(accounts.saveAndFlush(newAccount("0", "0", "RSD")));
+        merchant.setPspCustomer(psp);
         merchant.setHmacKeyCiphertext("cipher");
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
         return merchants.saveAndFlush(merchant);
     }
 
     private BankTransaction newTx(Merchant merchant, String stan, Instant ts) {
+        String registration = String.format("%08d", ThreadLocalRandom.current().nextInt(10_000_001, 99_999_999));
+        BankCustomer seller = customers.saveAndFlush(newCustomer(CustomerType.BUSINESS,
+                registration + TaxIdValidator.checkDigit(registration)));
         BankTransaction tx = new BankTransaction();
         tx.setMerchant(merchant);
-        tx.setPayeeAccount(merchant.getAccount());
-        tx.setPayeeTaxId("100000016");
+        tx.setPayeeAccount(accounts.saveAndFlush(newAccount(seller, "0", "0", "RSD")));
+        tx.setPayeeTaxId(seller.getTaxId());
         tx.setStan(stan);
         tx.setPspTimestamp(ts);
         tx.setAmount(new BigDecimal("250.00"));
@@ -131,7 +145,7 @@ class SchemaMappingTest {
         BankTransaction loaded = transactions.findByPaymentId(saved.getPaymentId()).orElseThrow();
         assertEquals(BankTransactionStatus.FAILED, loaded.getStatus());
         assertEquals(FailureReason.INSUFFICIENT_FUNDS, loaded.getFailureReason());
-        assertEquals("100000016", loaded.getPayeeTaxId());
+        assertTrue(TaxIdValidator.isValid(loaded.getPayeeTaxId()));
     }
 
     @Test

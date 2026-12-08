@@ -17,7 +17,7 @@ In:
 
 Out:
 
-- Business accounts, non-RSD accounts, customer-initiated account opening, and customer web/mobile UI.
+- Business customer/account onboarding (documented separately in [Bank business customer and PSP merchant onboarding](bank-business-and-psp-onboarding.md)), non-RSD personal accounts, customer-initiated account opening, and customer web/mobile UI.
 - Re-reading or recovering PAN/CVV after the issuance response.
 
 ## Flow
