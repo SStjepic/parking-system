@@ -8,5 +8,7 @@ public record CryptoProperties(
         String merchantKeyEncryptionKey,
         String totpEncryptionKey,
         String panHashKey,
-        String cvvKey) {
+        String cvvKey,
+        String customerPiiEncryptionKey,
+        String customerPiiHashKey) {
 }

@@ -80,6 +80,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0013: Authentication by client type](decisions/0013-authentication-by-client-type.md) (Proposed)
 - [0014: PCI DSS scope per system](decisions/0014-pci-dss-scope-per-system.md) (Proposed)
 - [0015: Authenticate PSP–Bank calls with timestamped HMAC](decisions/0015-timestamped-hmac-for-psp-bank.md) (Proposed)
+- [0016: Protect customer identity numbers at rest](decisions/0016-customer-identity-data-protection.md) (Proposed)
 
 ### API contracts
 
@@ -91,4 +92,5 @@ Create a feature doc when you start a feature, and keep it current until the fea
 
 - [Parking sessions](features/parking-sessions.md) (student 3)
 - [Bank card payments](features/bank-card-payment.md) (student 2)
+- [Bank personal account opening and card issuance](features/bank-personal-account-and-card-issuance.md) (student 2)
 - [Bank employee administration](features/bank-employee-administration.md) (student 2)

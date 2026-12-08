@@ -18,13 +18,14 @@ class CryptoKeyGuardTest {
     void duplicateKeysAreRejected() {
         String same = CryptoTestKeys.key(1);
         CryptoProperties duplicated = new CryptoProperties(
-                same, CryptoTestKeys.key(2), CryptoTestKeys.key(3), same, CryptoTestKeys.key(5));
+                same, CryptoTestKeys.key(2), CryptoTestKeys.key(3), same,
+                CryptoTestKeys.key(5), CryptoTestKeys.key(6), CryptoTestKeys.key(7));
         assertThrows(IllegalStateException.class, () -> new CryptoKeyGuard(duplicated));
     }
 
     @Test
     void missingKeysAreLeftToTheServices() {
-        CryptoProperties missing = new CryptoProperties(null, "", "", "", "");
+        CryptoProperties missing = new CryptoProperties(null, "", "", "", "", "", "");
         assertDoesNotThrow(() -> new CryptoKeyGuard(missing));
     }
 }

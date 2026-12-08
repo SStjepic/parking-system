@@ -13,5 +13,7 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
 
     boolean existsByPanHash(String panHash);
 
+    boolean existsByIssuanceRequestId(UUID issuanceRequestId);
+
     List<Card> findByAccountId(UUID accountId);
 }

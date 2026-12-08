@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.bank.customer.model;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -31,8 +32,54 @@ public class BankCustomer {
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
+    @Column(name = "first_name", length = 100)
+    private String firstName;
+
+    @Column(name = "last_name", length = 100)
+    private String lastName;
+
     @Column(nullable = false, unique = true)
     private String email;
+
+    @Column(name = "jmbg_ciphertext", length = 512)
+    private String jmbgCiphertext;
+
+    @Column(name = "jmbg_hash", length = 64)
+    private String jmbgHash;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(length = 100)
+    private String nationality;
+
+    @Column(length = 100)
+    private String country;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(length = 150)
+    private String street;
+
+    @Column(name = "street_number", length = 32)
+    private String streetNumber;
+
+    @Column(name = "postal_code", length = 20)
+    private String postalCode;
+
+    @Column(name = "phone_number", length = 30)
+    private String phoneNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "identification_document_type", length = 24)
+    private IdentificationDocumentType identificationDocumentType;
+
+    @Column(name = "identification_document_number_ciphertext", length = 512)
+    private String identificationDocumentNumberCiphertext;
+
+    @Column(name = "identification_document_expiry_date")
+    private LocalDate identificationDocumentExpiryDate;
 
     @Column(name = "tax_id", length = 9)
     private String taxId;
