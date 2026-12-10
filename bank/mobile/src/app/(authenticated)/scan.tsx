@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';

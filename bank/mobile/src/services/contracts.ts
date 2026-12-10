@@ -1,27 +1,18 @@
-export type Customer = {
-  id: string;
-  name: string;
-  accountNumber: string;
+export type Customer = { name: string; email: string };
+export type StoredSession = { accessToken: string; expiresAt: string };
+export type Session = StoredSession & { customer: Customer };
+export type BankHome = {
+  customerName: string; accountNumber: string; currency: string;
+  balance: string; availableBalance: string;
 };
-
-export type Session = {
-  accessToken: string;
-  expiresAt: string;
-  customer: Customer;
+export interface AccountsService { getHome(token: string): Promise<BankHome>; }
+export type AuthChallenge = {
+  token: string; phase: 'PASSWORD_CHANGE' | 'MFA_SETUP' | 'MFA_PENDING'; expiresAt: string;
 };
-
-export type MfaChallenge = {
-  challengeId: string;
-  nextStep: 'MFA_SETUP' | 'MFA_VERIFY';
-  expiresAt: string;
-};
-
 export interface AuthService {
-  signIn(username: string, password: string): Promise<MfaChallenge>;
-  confirmMfaEnrollment(challengeId: string, code: string): Promise<Session>;
-  verifyMfa(challengeId: string, code: string): Promise<Session>;
-  restoreSession(token: string): Promise<Session>;
-  signOut(token: string): Promise<void>;
+  signIn(email: string, password: string): Promise<AuthChallenge>;
+  verifyMfa(challenge: AuthChallenge, code: string): Promise<Session>;
+  restoreSession(stored: StoredSession): Promise<Session>;
 }
 
 export type PaymentPreview = {

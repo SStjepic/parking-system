@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { Stack } from 'expo-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { PaymentDraftProvider } from '@/payments/PaymentDraftProvider';

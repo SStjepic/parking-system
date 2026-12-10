@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';

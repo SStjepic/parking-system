@@ -1,4 +1,4 @@
-const copy = require('./src/content/en.json');
+const copy = require('./src/content/sr.json');
 
 module.exports = ({ config }) => ({
   ...config,

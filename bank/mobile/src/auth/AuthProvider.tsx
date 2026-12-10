@@ -1,14 +1,14 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
-import { authService } from '@/services';
-import type { MfaChallenge, Session } from '@/services/contracts';
+import { authService, setSessionInvalidator } from '@/services';
+import type { AuthChallenge, Session } from '@/services/contracts';
 import { ServiceError } from '@/services/errors';
 import { sessionStorage } from './session.storage';
 
 type AuthContextValue = {
   session: Session | null;
-  challenge: MfaChallenge | null;
+  challenge: AuthChallenge | null;
   loading: boolean;
   startupError: string | null;
   restore: () => Promise<void>;
@@ -22,7 +22,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
-  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
   const generation = useRef(0);
@@ -49,6 +49,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => { void restore(); }, [restore]);
 
+  useEffect(() => setSessionInvalidator(() => {
+    generation.current++;
+    setLoading(false);
+    setStartupError(null);
+    setSession(null);
+    setChallenge(null);
+    void sessionStorage.clear().catch(() => setStartupError(copy.errors.sessionClear));
+  }), []);
+
   useEffect(() => {
     if (!session) return;
     function expire() {
@@ -62,9 +71,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     }
     const timeout = setTimeout(expire, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
-    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') expire(); });
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') { expire(); void restore(); } });
     return () => { clearTimeout(timeout); subscription.remove(); };
-  }, [session]);
+  }, [session, restore]);
 
   async function signIn(username: string, password: string) {
     const current = ++generation.current;
@@ -75,11 +84,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   async function finishMfa(code: string) {
     if (!challenge) throw new ServiceError('INVALID_STEP', copy.errors.restartSignIn);
     const current = generation.current;
-    const next = challenge.nextStep === 'MFA_SETUP'
-      ? await authService.confirmMfaEnrollment(challenge.challengeId, code)
-      : await authService.verifyMfa(challenge.challengeId, code);
+    const next = await authService.verifyMfa(challenge, code);
     if (current !== generation.current) return;
-    await sessionStorage.write(next.accessToken);
+    await sessionStorage.write(next);
     if (current !== generation.current) { await sessionStorage.clear(); return; }
     setSession(next);
     setChallenge(null);
@@ -89,14 +96,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function signOut() {
     generation.current++;
-    try {
-      if (session) await authService.signOut(session.accessToken);
-    } finally {
-      setSession(null);
-      setChallenge(null);
-      try { await sessionStorage.clear(); }
-      catch { setStartupError(copy.errors.signOutClear); }
-    }
+    setSession(null);
+    setChallenge(null);
+    try { await sessionStorage.clear(); }
+    catch { setStartupError(copy.errors.signOutClear); }
   }
 
   async function retryRestore() {

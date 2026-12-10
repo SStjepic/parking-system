@@ -1,4 +1,4 @@
-import copy from '../content/en.json';
+import copy from '../content/sr.json';
 export class ServiceError extends Error {
   constructor(public readonly code: string, message: string) {
     super(message);

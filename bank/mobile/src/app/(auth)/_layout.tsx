@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { Stack } from 'expo-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors } from '@/theme/tokens';
@@ -10,10 +10,10 @@ export default function AuthLayout() {
     <Stack.Protected guard={!challenge}>
       <Stack.Screen name="sign-in" options={{ title: copy.app.name }} />
     </Stack.Protected>
-    <Stack.Protected guard={challenge?.nextStep === 'MFA_SETUP'}>
-      <Stack.Screen name="mfa-setup" options={{ title: copy.navigation.mfaSetup, headerBackVisible: false }} />
+    <Stack.Protected guard={challenge?.phase === 'PASSWORD_CHANGE' || challenge?.phase === 'MFA_SETUP'}>
+      <Stack.Screen name="complete-setup" options={{ title: copy.setup.title, headerBackVisible: false }} />
     </Stack.Protected>
-    <Stack.Protected guard={challenge?.nextStep === 'MFA_VERIFY'}>
+    <Stack.Protected guard={challenge?.phase === 'MFA_PENDING'}>
       <Stack.Screen name="mfa-verify" options={{ title: copy.navigation.mfaVerify, headerBackVisible: false }} />
     </Stack.Protected>
   </Stack>;

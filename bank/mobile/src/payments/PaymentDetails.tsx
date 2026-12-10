@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { Text, View } from 'react-native';
 import type { PaymentPreview } from '@/services/contracts';
 import { ui } from '@/theme/tokens';

@@ -1,14 +1,16 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { Screen } from '@/components/Screen';
+import { configurationError } from '@/services';
 import { colors } from '@/theme/tokens';
 
 function Navigation() {
   const { session, loading, startupError, restore } = useAuth();
+  if (configurationError) return <Screen><ErrorView message={configurationError} /></Screen>;
   if (loading) return <Screen><LoadingView message={copy.session.checking} /></Screen>;
   if (startupError) return <Screen><ErrorView message={startupError} onRetry={() => void restore()} /></Screen>;
   return <Stack screenOptions={{ headerStyle: { backgroundColor: colors.background },

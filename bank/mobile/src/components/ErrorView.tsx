@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from './Button';
 import { colors } from '@/theme/tokens';

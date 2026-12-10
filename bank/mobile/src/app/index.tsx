@@ -4,6 +4,6 @@ import { useAuth } from '@/auth/AuthProvider';
 export default function Index() {
   const { session, challenge } = useAuth();
   if (session) return <Redirect href="/(authenticated)/home" />;
-  if (challenge) return <Redirect href={challenge.nextStep === 'MFA_SETUP' ? '/(auth)/mfa-setup' : '/(auth)/mfa-verify'} />;
+  if (challenge) return <Redirect href={challenge.phase === 'MFA_PENDING' ? '/(auth)/mfa-verify' : '/(auth)/complete-setup'} />;
   return <Redirect href="/(auth)/sign-in" />;
 }

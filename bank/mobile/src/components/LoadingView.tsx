@@ -1,4 +1,4 @@
-import copy from '@/content/en.json';
+import copy from '@/content/sr.json';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { colors, ui } from '@/theme/tokens';
 
