@@ -1,15 +1,15 @@
 # Bank customer authentication and self-service API
 
 - **Owner:** student 2
-- **Systems:** Bank backend
-- **Status:** In progress
+- **Systems:** Bank backend, Bank frontend
+- **Status:** Customer authentication UI implemented; customer self-service UI remains out of scope
 - **Spec:** Bank customer authentication, MFA and access to own banking data
 
 ## Scope
 
-In: API-only authentication for individual customers, required first-login password change, TOTP enrollment/verification, and read-only access to the caller's own profile, accounts, balances and masked cards.
+In: authentication for individual customers, required first-login password change, TOTP enrollment/verification, and read-only API access to the caller's own profile, accounts, balances and masked cards. The Bank web frontend at `/customer` provides the login and MFA setup/verification flow.
 
-Out: customer web/mobile UI, customer-initiated account opening, payments/transfers, password reset, MFA recovery and retrieval of full PAN/CVV.
+Out: customer account/profile dashboard UI, React Native app, customer-initiated account opening, payments/transfers, password reset, MFA recovery and retrieval of full PAN/CVV.
 
 ## Flow
 
@@ -19,6 +19,8 @@ Out: customer web/mobile UI, customer-initiated account opening, payments/transf
 4. A customer without MFA calls setup, scans or imports the returned `otpauthUri` with an authenticator app, then confirms the first TOTP code. The secret is encrypted at rest and shown only in the setup response.
 5. Later logins return `MFA_PENDING`; a valid, not-yet-used TOTP step issues a 30-minute `FULL` token.
 6. With a full token, the customer reads `/me`, `/accounts` and `/accounts/{accountId}/cards`. The principal UUID scopes queries; a foreign account ID is returned as `404`.
+
+The `/customer` page keeps phase tokens and the unconfirmed TOTP setup response in React memory only. Closing or refreshing the page clears them; the customer starts again by logging in. The QR image is generated locally from the returned `otpauthUri`.
 
 ## Rules and validation
 
@@ -71,9 +73,20 @@ docker compose run --rm --no-deps bank-backend mvn -B test
 
 The integration test provisions test customers/accounts/cards directly, exercises first login/MFA/replay/lockout and checks that only owner-scoped masked reads succeed. It does not call another system or a real authenticator app.
 
+Run the Bank frontend tests, lint and production build:
+
+```powershell
+npm --prefix 'bank\frontend' test
+npm --prefix 'bank\frontend' run lint
+npm --prefix 'bank\frontend' run build
+```
+
+For a manual browser check, start the Bank profile and open `http://localhost:5171/customer` with a synthetic customer account.
+
 ## Tests
 
 - `customer/controller/CustomerAuthenticationFlowTest`: password-change and MFA phases, no-store responses, replay rejection, lockout, inactive accounts, customer/employee token separation, own balance/card reads and cross-customer account denial.
+- `frontend/src/api/customerApi.test.js` and `frontend/src/lib/route.test.js`: customer auth request contract, no-store fetch behavior, response validation and separate `/customer` route.
 - `employee/service/EmployeeMfaServiceTest` and `auth/mfa/TotpServiceTest`: shared employee MFA flow and TOTP algorithm.
 - `crypto/EncryptionServiceTest` and `crypto/CryptoKeyGuardTest`: encryption-purpose isolation and distinct-key validation.
-- Known gaps: no customer UI, password reset, MFA recovery or logout endpoint; MFA recovery is also not designed in ADR 0008.
+- Known gaps: no customer account/profile dashboard, password reset, MFA recovery or server-side logout endpoint; MFA recovery is also not designed in ADR 0008.

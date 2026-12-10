@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isEmployeePortalPath, parsePaymentId } from "./route.js";
+import { isCustomerPortalPath, isEmployeePortalPath, parsePaymentId } from "./route.js";
 
 describe("parsePaymentId", () => {
   it("returns the payment ID of a payment page", () => {
@@ -49,6 +49,19 @@ describe("isEmployeePortalPath", () => {
   it("does not match other routes or non-string values", () => {
     for (const path of ["/", "/employee/login", "/employees", "/pay/abc", undefined, null]) {
       assert.equal(isEmployeePortalPath(path), false);
+    }
+  });
+});
+
+describe("isCustomerPortalPath", () => {
+  it("accepts the customer portal root with an optional trailing slash", () => {
+    assert.equal(isCustomerPortalPath("/customer"), true);
+    assert.equal(isCustomerPortalPath("/customer/"), true);
+  });
+
+  it("does not match payment, employee or nested routes", () => {
+    for (const path of ["/", "/customers", "/customer/login", "/employee", "/pay/abc", undefined, null]) {
+      assert.equal(isCustomerPortalPath(path), false);
     }
   });
 });
