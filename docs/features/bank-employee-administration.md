@@ -1,8 +1,8 @@
 # Bank employee administration
 
 - **Owner:** student 2
-- **Systems:** Bank backend
-- **Status:** In progress
+- **Systems:** Bank backend and employee web client
+- **Status:** Done
 - **Spec:** Bank staff authentication and administration; PCI DSS requirements 7, 8 and 10 (see [scope ADR 0014](../decisions/0014-pci-dss-scope-per-system.md))
 
 ## Scope
@@ -10,12 +10,13 @@
 In:
 
 - Admin-only employee directory, creation, activation/deactivation, password reset and MFA reset.
+- Employee registration requires the same personal, address, contact and identity-document fields as personal-customer onboarding.
 - Single-use temporary passwords, returned only by the create/reset response.
 - TOTP step-up before every employee lifecycle mutation.
 
 Out:
 
-- Employee web UI; business-customer onboarding and account/card issuance are covered by separate feature docs.
+- Business-customer onboarding and account/card issuance are covered by separate feature docs; the employee web client is documented in [Bank employee web portal](bank-employee-web.md).
 - Admin creation or lifecycle management of another administrator; the API only manages `EMPLOYEE` accounts.
 
 ## Flow
@@ -24,11 +25,13 @@ Out:
 2. The admin reads `GET /api/admin/employees`, or submits an employee mutation with the current TOTP code in `X-Step-Up-Code`.
 3. The bank accepts only a valid TOTP step newer than the employee's last accepted step. Successful changes are audited; failed/replayed codes are audited and use the existing MFA lockout.
 4. Create and password-reset responses return a temporary password with `Cache-Control: no-store`; the employee must change it at first sign-in.
+5. Admins can use the employee web portal to perform these operations; backend role checks and fresh step-up validation remain authoritative.
 
 ## Rules and validation
 
 - Admin routes require `FULL_ADMIN`; all other routes remain denied by default.
-- Employee email and full name are required and limited to 255 characters. Email is normalized to lowercase and must be unique.
+- Employee first/last name, JMBG, date of birth, nationality, address, email, phone and identity-document fields are required and validated; email is normalized to lowercase and email/JMBG must be unique.
+- Employee JMBG and identity-document number are encrypted at rest with the employee UUID as context; JMBG uniqueness uses a keyed digest with an employee-specific domain prefix. Neither value appears in employee directory responses or audit events.
 - Admin mutations target employee accounts only. Disabling, re-enabling, password reset and MFA reset invalidate existing employee sessions.
 - Temporary passwords use the existing secure generator and password policy. Password hashes, TOTP secrets and temporary passwords are not included in directory responses or audit events.
 - Status requests that do not change the current status are idempotent and do not emit another status-change audit event.
@@ -67,6 +70,7 @@ The test fixtures create an enrolled administrator and exercise the API through 
 
 ## Tests
 
-- `employee/controller/AdminEmployeeFlowTest`: admin authorization, employee creation/listing, one-time password delivery, step-up replay rejection, status changes, session invalidation, password/MFA resets, audit and `no-store`.
+- `employee/controller/AdminEmployeeFlowTest`: admin authorization, employee KYC validation/encryption, unique JMBG, creation/listing, one-time password delivery, step-up replay rejection, status changes, session invalidation, password/MFA resets, audit and `no-store`.
+- `crypto/EmployeePiiServiceTest`: employee identity encryption context and domain-separated JMBG digest.
 - `employee/controller/EmployeeMfaFlowTest` and `employee/service/EmployeeMfaServiceTest`: employee enrollment/login MFA and TOTP replay/lockout behavior.
-- Known gap: there is no employee web UI yet; customer login/MFA is a separate planned API feature.
+- Customer login/MFA is a separate API feature; no automated browser end-to-end test is configured for the employee UI.

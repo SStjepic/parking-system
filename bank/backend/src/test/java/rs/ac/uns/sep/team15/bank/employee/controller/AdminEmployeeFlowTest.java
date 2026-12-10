@@ -23,6 +23,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import rs.ac.uns.sep.team15.bank.audit.model.AuditAction;
 import rs.ac.uns.sep.team15.bank.audit.repository.AuditEventRepository;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
+import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
+import rs.ac.uns.sep.team15.bank.crypto.service.EmployeePiiService;
 import rs.ac.uns.sep.team15.bank.employee.EmployeeFixtures;
 import rs.ac.uns.sep.team15.bank.employee.model.BankEmployee;
 import rs.ac.uns.sep.team15.bank.employee.model.EmployeeRole;
@@ -45,6 +48,8 @@ class AdminEmployeeFlowTest {
     @Autowired AuditEventRepository audits;
     @Autowired PasswordHasher hasher;
     @Autowired PasswordPolicy passwordPolicy;
+    @Autowired EncryptionService encryption;
+    @Autowired EmployeePiiService employeePii;
 
     @BeforeEach
     void clean() {
@@ -74,25 +79,45 @@ class AdminEmployeeFlowTest {
         return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
     }
 
+    private static String employeeRequest(String email) {
+        return """
+                {"firstName":"New","lastName":"Employee","jmbg":"0201990123450","dateOfBirth":"1990-01-02",
+                "nationality":"Serbian","country":"Serbia","city":"Novi Sad","street":"Main Street",
+                "streetNumber":"12A","postalCode":"21000","email":"%s","phoneNumber":"+381641234567",
+                "identificationDocumentType":"IDENTITY_CARD","identificationDocumentNumber":"AB123456",
+                "identificationDocumentExpiryDate":"2099-01-02"}
+                """.formatted(email);
+    }
+
     @Test
     void adminCanCreateAndListAnEmployeeAndReceivesTemporaryPasswordOnce() throws Exception {
         BankEmployee admin = fixtures.enrolled(EmployeeRole.ADMIN);
         String token = adminToken(admin);
         String code = fixtures.code(admin.getId(), 0);
 
-        ResultActions created = post(BASE, token, code,
-                "{\"email\":\"New.Employee@bank.example\",\"fullName\":\"New Employee\"}")
+        ResultActions created = post(BASE, token, code, employeeRequest("New.Employee@bank.example"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.employee.role").value("EMPLOYEE"))
                 .andExpect(jsonPath("$.employee.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.employee.mustChangePassword").value(true))
+                .andExpect(jsonPath("$.employee.jmbg").doesNotExist())
+                .andExpect(jsonPath("$.employee.identificationDocumentNumber").doesNotExist())
                 .andExpect(jsonPath("$.temporaryPassword").isNotEmpty());
 
         String temporaryPassword = read(created, "$.temporaryPassword");
         BankEmployee employee = employees.findByEmail("new.employee@bank.example").orElseThrow();
         assertTrue(passwordPolicy.isValid(temporaryPassword, employee.getEmail()));
         assertTrue(hasher.matches(temporaryPassword, employee.getPasswordHash()));
+        assertEquals("New", employee.getFirstName());
+        assertEquals("Employee", employee.getLastName());
+        assertEquals("0201990123450", encryption.decrypt(EncryptionPurpose.EMPLOYEE_JMBG,
+                employee.getId().toString(), employee.getJmbgCiphertext()));
+        assertEquals("AB123456", encryption.decrypt(EncryptionPurpose.EMPLOYEE_DOCUMENT_NUMBER,
+                employee.getId().toString(), employee.getIdentificationDocumentNumberCiphertext()));
+        assertEquals(employeePii.hashJmbg("0201990123450"), employee.getJmbgHash());
+        assertFalse(employee.getJmbgCiphertext().contains("0201990123450"));
+        assertFalse(employee.getIdentificationDocumentNumberCiphertext().contains("AB123456"));
         assertEquals("employee:" + admin.getId(), employee.getCreatedBy());
         assertEquals(1, audits.findByResourceIdOrderByCreatedAtAsc(employee.getId().toString()).stream()
                 .filter(event -> event.getAction() == AuditAction.EMPLOYEE_CREATED)
@@ -108,22 +133,36 @@ class AdminEmployeeFlowTest {
     }
 
     @Test
+    void employeeCreationValidatesAndUniquelyHashesJmbg() throws Exception {
+        BankEmployee admin = fixtures.enrolled(EmployeeRole.ADMIN);
+        String token = adminToken(admin);
+
+        post(BASE, token, fixtures.code(admin.getId(), 0), employeeRequest("invalid@bank.example")
+                .replace("0201990123450", "0201990123451"))
+                .andExpect(status().isBadRequest());
+        post(BASE, token, fixtures.code(admin.getId(), 0), employeeRequest("first@bank.example"))
+                .andExpect(status().isCreated());
+        post(BASE, token, fixtures.code(admin.getId(), 1), employeeRequest("duplicate@bank.example"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void allMutationsRequireAnAdministratorAndAFreshUnusedTotpStep() throws Exception {
         BankEmployee admin = fixtures.enrolled(EmployeeRole.ADMIN);
         BankEmployee employee = fixtures.enrolled(EmployeeRole.EMPLOYEE);
         String token = adminToken(admin);
 
-        post(BASE, token, null, "{\"email\":\"new@bank.example\",\"fullName\":\"New Employee\"}")
+        post(BASE, token, null, employeeRequest("new@bank.example"))
                 .andExpect(status().isForbidden());
 
         post(BASE, fixtures.token(employee, TokenPhase.FULL), fixtures.code(employee.getId(), 0),
-                "{\"email\":\"new@bank.example\",\"fullName\":\"New Employee\"}")
+                employeeRequest("new@bank.example"))
                 .andExpect(status().isForbidden());
 
         String code = fixtures.code(admin.getId(), 0);
-        post(BASE, token, code, "{\"email\":\"new@bank.example\",\"fullName\":\"New Employee\"}")
+        post(BASE, token, code, employeeRequest("new@bank.example"))
                 .andExpect(status().isCreated());
-        post(BASE, token, code, "{\"email\":\"another@bank.example\",\"fullName\":\"Another\"}")
+        post(BASE, token, code, employeeRequest("another@bank.example"))
                 .andExpect(status().isForbidden());
 
         assertEquals(1, employees.findById(admin.getId()).orElseThrow().getMfaFailedAttempts());

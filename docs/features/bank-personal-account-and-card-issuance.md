@@ -1,7 +1,7 @@
 # Bank personal account opening and card issuance
 
 - **Owner:** student 2
-- **Systems:** Bank backend
+- **Systems:** Bank backend and employee web client
 - **Status:** Done
 - **Spec:** Bank employee operations; personal account opening and card issuing
 
@@ -107,4 +107,4 @@ docker compose run --rm --no-deps bank-backend mvn -B test
 
 - `account/controller/EmployeeAccountFlowTest`: complete KYC input, JMBG checksum/duplicate validation, date validation, encrypted identifiers, normalized email, zero RSD balance, hashed temporary password, audit, no-store responses, one-time card data, issuance-key uniqueness, authorization and business-account rejection.
 - `issuing/CardIssuingServiceTest`: card generation and persistence behavior.
-- No employee browser UI or end-to-end browser test exists yet; exercise the complete flow through the backend MockMvc tests.
+- The employee browser workflow is documented in [Bank employee web portal](bank-employee-web.md); no automated browser end-to-end test is configured.

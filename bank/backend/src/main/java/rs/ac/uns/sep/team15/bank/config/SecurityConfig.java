@@ -77,6 +77,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/employee/auth/mfa/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/api/employee/me")
                         .hasAnyAuthority("FULL_ADMIN", "FULL_EMPLOYEE")
+                        .requestMatchers(HttpMethod.GET, "/api/employee/customers")
+                        .hasAnyAuthority("FULL_ADMIN", "FULL_EMPLOYEE")
                         .requestMatchers("/api/employee/customers/**", "/api/employee/accounts/**",
                                 "/api/employee/businesses/**")
                         .hasAnyAuthority("FULL_ADMIN", "FULL_EMPLOYEE")

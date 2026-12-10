@@ -1,16 +1,17 @@
-# React + Vite
+# Bank frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite frontend for the Bank card-payment page and employee portal. The employee portal is available at `/employee`; it calls the Bank backend through the existing relative `/api` Vite proxy and includes employee operations plus a paginated customer/account directory.
 
-Currently, two official plugins are available:
+The employee UI is split between `src/components/employee/EmployeeAuth.jsx` (password and MFA phases), `EmployeeDashboard.jsx` (role-aware navigation), and the operation panels in the same directory. API request wrappers and tests live in `src/api/employeeApi.js` and `employeeApi.test.js`. TOTP QR codes are generated locally with `qrcode`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local checks
 
-## React Compiler
+From the repository root:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```powershell
+npm --prefix 'bank\frontend' test
+npm --prefix 'bank\frontend' run lint
+npm --prefix 'bank\frontend' run build
+```
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+To use the UI against the local Bank API, start `docker compose --profile bank up --build --wait` from the repository root, then open `http://localhost:5171/employee`. Use only local development accounts and synthetic data; temporary passwords, MFA setup values, PAN/CVV and HMAC keys are displayed only in memory and are not recoverable from the frontend after hiding or leaving the screen. Customer account balances are visible to employees with a full MFA token; JMBG, document numbers and card secrets are not shown in the directory.

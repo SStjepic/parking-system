@@ -1,7 +1,7 @@
 # Bank business customer and PSP merchant onboarding
 
 - **Owner:** student 2
-- **Systems:** Bank backend
+- **Systems:** Bank backend and employee web client
 - **Status:** Done
 - **Spec:** Business customer registration, account provisioning and PSP–Bank merchant configuration; PCI DSS requirements 7, 8 and 10 (see [scope ADR 0014](../decisions/0014-pci-dss-scope-per-system.md))
 
@@ -16,7 +16,7 @@ In:
 
 Out:
 
-- Customer-facing web/mobile UI, business customer login, merchant listing/deactivation and changes to Bank → PSP callback delivery (the PSP receiver remains outside this feature).
+- Customer-facing web/mobile UI, business customer login, merchant listing/deactivation and changes to Bank → PSP callback delivery (the PSP receiver remains outside this feature). Employee screens are documented in [Bank employee web portal](bank-employee-web.md).
 - Recovery or re-display of a merchant HMAC key after its one-time response.
 
 ## Flow
@@ -87,4 +87,4 @@ The fixtures create employee tokens and TOTP codes, register a seller and PSP as
 - `merchant/controller/BusinessAndMerchantFlowTest`: separate seller/PSP registration, duplicate PSP identity rejection, PIB/email validation and uniqueness, audit, authorization and step-up, callback URL validation, encrypted one-time key delivery, `no-store`, and old/new key behavior.
 - `payment/PaymentControllerTest`: one authenticated PSP can initiate transactions for multiple registered seller businesses; an unknown seller is rejected.
 - `customer/TaxIdValidatorTest` and `issuing/MerchantCredentialsGeneratorTest`: PIB checksum/normalization and merchant identifier/key generation.
-- Merchant listing/deactivation, browser UI and production callback reachability are not implemented in this feature.
+- Merchant listing/deactivation and production callback reachability are not implemented in this feature. Employee browser operations are covered separately; no browser E2E test is configured.

@@ -1,7 +1,7 @@
 # Bank employee web client → Bank employee operations API
 
 - **Provider:** Bank backend
-- **Consumer(s):** Bank employee web client (planned in this repo)
+- **Consumer(s):** Bank employee web client (`bank/frontend`, implemented)
 - **Status:** Implemented
 - **Owners:** student 2
 
@@ -10,6 +10,47 @@
 Employee routes require a valid full employee or administrator bearer token. Merchant configuration routes require a full administrator token and a fresh, unused TOTP code in `X-Step-Up-Code` for every mutation. Employee and customer principals are separate; an employee token cannot access customer self-service data.
 
 ## Endpoints
+
+### `GET /api/employee/customers`
+
+Returns a paginated, searchable directory of bank customers and their accounts. Available to employees and administrators with a full MFA token; every read is audited. Idempotent: yes.
+
+Query parameters:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `q` | string | no | Case-insensitive search in customer name and email; at most 100 characters. |
+| `type` | enum | no | `INDIVIDUAL` or `BUSINESS`. |
+| `page` | integer | no | Zero-based page, default `0`, maximum `10000`. |
+| `size` | integer | no | Page size, default `20`, range `1`–`100`. |
+
+Response `200 OK`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `items[].id` | UUID | Customer identifier. |
+| `items[].customerType` | string | `INDIVIDUAL` or `BUSINESS`. |
+| `items[].fullName`, `items[].email`, `items[].createdAt` | string | Basic customer details and registration time. |
+| `items[].accounts[]` | array | Accounts with UUID, account number, currency, ledger balance and available balance (`balance - reservedBalance`). |
+| `page`, `size`, `totalElements`, `totalPages`, `hasNext` | number/boolean | Pagination metadata. |
+
+The response uses `Cache-Control: no-store`. It never contains JMBG, identity-document numbers, PAN or CVV. Account balance access is intentionally available to all full-token employees and administrators, and each directory page is audited without recording the search text.
+
+Errors:
+
+| Status | When |
+| --- | --- |
+| `400` | Search text or pagination is outside its allowed bounds. |
+| `401` | Missing or invalid employee token. |
+| `403` | Token is not a full employee or administrator token. |
+
+### `POST /api/admin/employees`
+
+Creates an employee using the same required identity, address, contact and document fields as personal-customer onboarding. Requires a full administrator token and a fresh, unused TOTP code in `X-Step-Up-Code`. JMBG must be valid and match the date of birth; email and JMBG must be unique. Idempotent: no.
+
+Request fields are `firstName`, `lastName`, `jmbg`, `dateOfBirth`, `nationality`, `country`, `city`, `street`, `streetNumber`, `postalCode`, `email`, `phoneNumber`, `identificationDocumentType`, `identificationDocumentNumber` and `identificationDocumentExpiryDate`. Dates use ISO `YYYY-MM-DD`; document type is `IDENTITY_CARD` or `PASSPORT`.
+
+The response includes the employee's safe directory view and a temporary password shown only once with `Cache-Control: no-store`. JMBG and document number are encrypted at rest using the employee UUID as encryption context; the JMBG digest is keyed and unique. Identity-document numbers and JMBG are not returned by the employee directory endpoint.
 
 ### `POST /api/employee/businesses`
 

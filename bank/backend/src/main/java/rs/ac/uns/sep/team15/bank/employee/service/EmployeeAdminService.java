@@ -17,6 +17,7 @@ import rs.ac.uns.sep.team15.bank.audit.service.AuditActor;
 import rs.ac.uns.sep.team15.bank.audit.service.AuditService;
 import rs.ac.uns.sep.team15.bank.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.bank.common.exception.NotFoundException;
+import rs.ac.uns.sep.team15.bank.crypto.service.EmployeePiiService;
 import rs.ac.uns.sep.team15.bank.employee.dto.CreateEmployeeRequest;
 import rs.ac.uns.sep.team15.bank.employee.dto.CreatedEmployeeResponse;
 import rs.ac.uns.sep.team15.bank.employee.dto.EmployeeAdminView;
@@ -38,19 +39,21 @@ public class EmployeeAdminService {
     private final PasswordPolicy passwordPolicy;
     private final TemporaryPasswordGenerator passwords;
     private final EmployeeStepUpService stepUp;
+    private final EmployeePiiService pii;
     private final AuditService audit;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public EmployeeAdminService(BankEmployeeRepository employees, PasswordHasher hasher,
                                 PasswordPolicy passwordPolicy, TemporaryPasswordGenerator passwords,
-                                EmployeeStepUpService stepUp, AuditService audit, Clock clock,
+                                EmployeeStepUpService stepUp, EmployeePiiService pii, AuditService audit, Clock clock,
                                 PlatformTransactionManager transactionManager) {
         this.employees = employees;
         this.hasher = hasher;
         this.passwordPolicy = passwordPolicy;
         this.passwords = passwords;
         this.stepUp = stepUp;
+        this.pii = pii;
         this.audit = audit;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
@@ -63,15 +66,31 @@ public class EmployeeAdminService {
     public CreatedEmployeeResponse create(EmployeePrincipal admin, String code, CreateEmployeeRequest request) {
         stepUp.requireFreshCode(admin, code);
         String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String jmbgHash = pii.hashJmbg(request.jmbg().trim());
         String temporaryPassword = newTemporaryPassword(email, null);
         try {
             return tx.execute(status -> {
-                if (employees.existsByEmail(email)) {
-                    throw new ConflictException("An employee with this email already exists");
+                if (employees.existsByEmail(email) || employees.existsByJmbgHash(jmbgHash)) {
+                    throw new ConflictException("An employee with this email or JMBG already exists");
                 }
                 BankEmployee employee = new BankEmployee();
                 employee.setEmail(email);
-                employee.setFullName(request.fullName().trim());
+                String firstName = request.firstName().trim();
+                String lastName = request.lastName().trim();
+                employee.setFirstName(firstName);
+                employee.setLastName(lastName);
+                employee.setFullName(firstName + " " + lastName);
+                employee.setJmbgHash(jmbgHash);
+                employee.setDateOfBirth(request.dateOfBirth());
+                employee.setNationality(request.nationality().trim());
+                employee.setCountry(request.country().trim());
+                employee.setCity(request.city().trim());
+                employee.setStreet(request.street().trim());
+                employee.setStreetNumber(request.streetNumber().trim());
+                employee.setPostalCode(request.postalCode().trim());
+                employee.setPhoneNumber(request.phoneNumber().trim());
+                employee.setIdentificationDocumentType(request.identificationDocumentType());
+                employee.setIdentificationDocumentExpiryDate(request.identificationDocumentExpiryDate());
                 employee.setRole(EmployeeRole.EMPLOYEE);
                 employee.setStatus(EmployeeStatus.ACTIVE);
                 employee.setPasswordHash(hasher.hash(temporaryPassword));
@@ -79,12 +98,16 @@ public class EmployeeAdminService {
                 employee.setCreatedBy(AuditActor.employee(admin.id().toString()));
                 employee.setCreatedAt(clock.instant());
                 BankEmployee saved = employees.saveAndFlush(employee);
+                saved.setJmbgCiphertext(pii.encryptJmbg(saved.getId(), request.jmbg().trim()));
+                saved.setIdentificationDocumentNumberCiphertext(
+                        pii.encryptDocumentNumber(saved.getId(), request.identificationDocumentNumber().trim()));
+                saved = employees.saveAndFlush(saved);
                 audit.record(AuditActor.employee(admin.id().toString()), AuditAction.EMPLOYEE_CREATED,
                         saved.getId().toString());
                 return new CreatedEmployeeResponse(view(saved), temporaryPassword);
             });
         } catch (DataIntegrityViolationException exception) {
-            throw new ConflictException("An employee with this email already exists");
+            throw new ConflictException("An employee with this email or JMBG already exists");
         }
     }
 

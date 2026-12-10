@@ -21,6 +21,8 @@ public interface BankEmployeeRepository extends JpaRepository<BankEmployee, UUID
 
     boolean existsByEmail(String email);
 
+    boolean existsByJmbgHash(String jmbgHash);
+
     boolean existsByRole(EmployeeRole role);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

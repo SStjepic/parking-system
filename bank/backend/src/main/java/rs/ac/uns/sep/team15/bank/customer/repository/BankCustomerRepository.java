@@ -4,11 +4,14 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
+import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
 
 public interface BankCustomerRepository extends JpaRepository<BankCustomer, UUID> {
 
@@ -19,6 +22,13 @@ public interface BankCustomerRepository extends JpaRepository<BankCustomer, UUID
     Optional<BankCustomer> findByTaxId(String taxId);
 
     boolean existsByTaxId(String taxId);
+
+    @Query("select c from BankCustomer c where "
+            + "(:query = '' or lower(c.fullName) like lower(concat('%', :query, '%')) "
+            + "or lower(c.email) like lower(concat('%', :query, '%'))) "
+            + "and (:type is null or c.customerType = :type)")
+    Page<BankCustomer> searchDirectory(@Param("query") String query, @Param("type") CustomerType type,
+                                       Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update BankCustomer c set c.failedLoginAttempts = c.failedLoginAttempts + 1, "

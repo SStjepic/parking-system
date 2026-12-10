@@ -89,7 +89,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
 - [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
 - [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; customer client is not in this scope)
-- [Bank employee business and merchant operations API](api/bank-employee-operations.md) (implemented; employee web client is planned)
+- [Bank employee business and merchant operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
 
 ### Features
@@ -100,3 +100,4 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank personal account opening and card issuance](features/bank-personal-account-and-card-issuance.md) (student 2)
 - [Bank customer authentication and self-service API](features/bank-customer-authentication.md) (student 2)
 - [Bank employee administration](features/bank-employee-administration.md) (student 2)
+- [Bank employee web portal](features/bank-employee-web.md) (student 2)

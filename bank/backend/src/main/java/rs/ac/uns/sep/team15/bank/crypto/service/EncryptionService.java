@@ -37,6 +37,8 @@ public class EncryptionService {
         SecretKey customerPiiKey = aesKey(properties.customerPiiEncryptionKey(), "app.crypto.customer-pii-encryption-key");
         keys.put(EncryptionPurpose.CUSTOMER_JMBG, customerPiiKey);
         keys.put(EncryptionPurpose.CUSTOMER_DOCUMENT_NUMBER, customerPiiKey);
+        keys.put(EncryptionPurpose.EMPLOYEE_JMBG, customerPiiKey);
+        keys.put(EncryptionPurpose.EMPLOYEE_DOCUMENT_NUMBER, customerPiiKey);
     }
 
     public String encrypt(EncryptionPurpose purpose, String context, String plainText) {
