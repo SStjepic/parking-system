@@ -36,7 +36,16 @@ import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
 import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.seed.enabled=true",
+        "app.seed.ips-temporary-password=Temporary-IPS-2026-Pass",
+        "app.seed.psp.name=Test PSP", "app.seed.psp.tax-id=100000016",
+        "app.seed.psp.merchant-id=MRC-DEV-PSP",
+        "app.seed.psp.hmac-key=ZGV2LW9ubHktbWVyY2hhbnQta2V5LWVuYy0zMmJ5dGU=",
+        "app.seed.psp.callback-url=http://localhost:5173/callback",
+        "app.seed.parking.name=Test Parking", "app.seed.parking.tax-id=100000024",
+        "app.seed.webshop.name=Test Webshop", "app.seed.webshop.tax-id=100000032"
+})
 @ActiveProfiles({"dev", "test"})
 @Transactional
 @ExtendWith(OutputCaptureExtension.class)
@@ -150,6 +159,41 @@ class DevDataSeederTest {
                 assertFalse(logs.contains("CVV " + cvv), "Seeder logs must not label a CVV");
             }
         }
+    }
+
+    @Autowired rs.ac.uns.sep.team15.bank.employee.service.PasswordHasher hasher;
+
+    @Test
+    void ipsSeedStartsWithTemporaryPasswordAndDoesNotResetExistingState() {
+        var customer = customers.findByEmail(DevDataSeeder.IPS_FUNDED).orElseThrow();
+        assertTrue(hasher.matches("Temporary-IPS-2026-Pass", customer.getPasswordHash()));
+        assertNull(customer.getPasswordChangedAt());
+        assertFalse(customer.isMfaEnabled());
+        customer.setPasswordHash(hasher.hash("Changed-Password-2027"));
+        customer.setPasswordChangedAt(java.time.Instant.parse("2026-12-10T10:00:00Z"));
+        customer.setTotpSecretCiphertext(encryption.encrypt(EncryptionPurpose.CUSTOMER_TOTP_SECRET,
+                customer.getId().toString(), "JBSWY3DPEHPK3PXP"));
+        customer.setMfaEnabled(true);
+        customer.setActive(false);
+        customers.save(customer);
+        Account account = accountOf(DevDataSeeder.IPS_FUNDED);
+        account.setBalance(new BigDecimal("750.00"));
+        account.setReservedBalance(new BigDecimal("50.00"));
+        accounts.save(account);
+        Merchant merchant = merchants.findByPspMerchantId(seedProperties.psp().merchantId()).orElseThrow();
+        merchant.setActive(false);
+        merchant.setCallbackUrl("http://localhost:5173/changed");
+        String ciphertext = merchant.getHmacKeyCiphertext();
+        merchants.save(merchant);
+        seeder.run(new DefaultApplicationArguments());
+        assertTrue(hasher.matches("Changed-Password-2027", customer.getPasswordHash()));
+        assertTrue(customer.isMfaEnabled());
+        assertFalse(customer.isActive());
+        assertEquals(0, account.getBalance().compareTo(new BigDecimal("750")));
+        assertEquals(0, account.getReservedBalance().compareTo(new BigDecimal("50")));
+        assertFalse(merchant.isActive());
+        assertEquals(ciphertext, merchant.getHmacKeyCiphertext());
+        assertEquals("http://localhost:5173/changed", merchant.getCallbackUrl());
     }
 
     @Test

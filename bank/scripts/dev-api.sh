@@ -29,15 +29,15 @@ _sign() {
   SIG=$(printf '%s\n%s\n%s\n%s' "$TS" "$1" "$2" "$3" | openssl dgst -sha256 -hmac "$PSP_KEY" -hex | sed 's/^.* //')
 }
 
-# new_payment [amount] [currency]  -> sets STAN and PAYMENT_ID, prints the bank's answer
+# new_payment [amount] [currency] [CARD|QR]  -> sets STAN and PAYMENT_ID, prints the bank's answer
 new_payment() {
-  local amount=${1:-250.00} currency=${2:-RSD} body
+  local amount=${1:-250.00} currency=${2:-RSD} method=${3:-CARD} body
   _require_local_bank || return 1
   PAYMENT_ID=
   PAYMENT_URL=
   STAN="CLI-$RANDOM$RANDOM"
-  body=$(printf '{"merchantId":"%s","sellerTaxId":"%s","amount":"%s","currency":"%s","stan":"%s","pspTimestamp":"%s","method":"CARD","returnUrl":"http://localhost:5173/payments/return"}' \
-    "$PSP_ID" "$SELLER_TAX_ID" "$amount" "$currency" "$STAN" "$PSP_TS")
+  body=$(printf '{"merchantId":"%s","sellerTaxId":"%s","amount":"%s","currency":"%s","stan":"%s","pspTimestamp":"%s","method":"%s","returnUrl":"http://localhost:5173/payments/return"}' \
+    "$PSP_ID" "$SELLER_TAX_ID" "$amount" "$currency" "$STAN" "$PSP_TS" "$method")
   _sign POST /api/bank/payments "$body"
   RESPONSE=$(curl -sS -X POST "$BANK_URL/api/bank/payments" -H "Content-Type: application/json" \
     -H "X-Merchant-Id: $PSP_ID" -H "X-Timestamp: $TS" -H "X-Signature: $SIG" -d "$body")
@@ -146,8 +146,8 @@ reverse_payment() {
     -H "X-Merchant-Id: $PSP_ID" -H "X-Timestamp: $TS" -H "X-Signature: $SIG" -d "$body"
 }
 
-# payment_url [amount] [currency]  -> creates a payment and prints the bank form URL
+# payment_url [amount] [currency] [CARD|QR]  -> creates a payment and prints the bank form URL
 payment_url() {
-  new_payment "${1:-250.00}" "${2:-RSD}" > /dev/null || return 1
+  new_payment "${1:-250.00}" "${2:-RSD}" "${3:-CARD}" > /dev/null || return 1
   printf '%s\n' "$PAYMENT_URL"
 }
