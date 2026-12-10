@@ -56,22 +56,37 @@ public class EmployeeStepUpService {
     }
 
     public void requireFreshCode(EmployeePrincipal principal, String code) {
+        requireFreshCode(principal, code, EmployeeRole.ADMIN);
+    }
+
+    public void requireFreshEmployeeCode(EmployeePrincipal principal, String code) {
         if (principal == null) {
             throw new UnauthorizedException(EmployeeAuthService.INVALID_CREDENTIALS);
         }
-        if (principal.role() != EmployeeRole.ADMIN || principal.phase() != TokenPhase.FULL) {
+        if (principal.phase() != TokenPhase.FULL
+                || principal.role() != EmployeeRole.ADMIN && principal.role() != EmployeeRole.EMPLOYEE) {
+            throw new ForbiddenException();
+        }
+        requireFreshCode(principal, code, principal.role());
+    }
+
+    private void requireFreshCode(EmployeePrincipal principal, String code, EmployeeRole requiredRole) {
+        if (principal == null) {
+            throw new UnauthorizedException(EmployeeAuthService.INVALID_CREDENTIALS);
+        }
+        if (principal.role() != requiredRole || principal.phase() != TokenPhase.FULL) {
             throw new ForbiddenException();
         }
         Instant now = clock.instant();
-        boolean accepted = Boolean.TRUE.equals(tx.execute(status -> verify(principal.id(), code, now)));
+        boolean accepted = Boolean.TRUE.equals(tx.execute(status -> verify(principal.id(), requiredRole, code, now)));
         if (!accepted) {
             throw new ForbiddenException("Step-up authentication failed");
         }
     }
 
-    private boolean verify(UUID id, String code, Instant now) {
+    private boolean verify(UUID id, EmployeeRole requiredRole, String code, Instant now) {
         BankEmployee employee = employees.findById(id).orElse(null);
-        if (employee == null || employee.getRole() != EmployeeRole.ADMIN
+        if (employee == null || employee.getRole() != requiredRole
                 || employee.getStatus() != EmployeeStatus.ACTIVE || isLocked(employee, now)
                 || !employee.isMfaEnabled() || employee.getTotpSecretCiphertext() == null) {
             audit.record(AuditActor.employee(id.toString()), AuditAction.EMPLOYEE_STEP_UP_FAILED, id.toString());

@@ -90,6 +90,41 @@ Errors:
 | `403` | Token lacks full employee/admin authority. |
 | `409` | Email or PIB already belongs to a bank customer. |
 
+### `POST /api/employee/accounts/{accountId}/deposits`
+
+Records a positive employee-entered deposit on an existing account. Requires a full employee or administrator token, an `Idempotency-Key` UUID, and a fresh unused TOTP code in `X-Step-Up-Code` for a new deposit. Idempotent: repeating the same key with the same employee and payload returns the original result; reusing it for a different request returns `409`.
+
+Request:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `amount` | decimal string | yes | Positive amount; at most four fractional digits and no more fractional digits than the currency permits. |
+| `currency` | string | yes | Three-letter uppercase ISO 4217 currency; must match the account. |
+| `description` | string | yes | Reason or reference, 1–250 characters. |
+
+Response `201 Created` (first successful request) or `200 OK` (idempotent replay):
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `depositId`, `accountId` | UUID | Identifiers for the posting and credited account. |
+| `amount`, `currency` | string | Posted positive amount and currency. |
+| `balanceBefore`, `balanceAfter` | decimal string | Ledger balance immediately before and after the posting. |
+| `createdAt` | timestamp | Posting time in UTC. |
+
+The response uses `Cache-Control: no-store`. The posting, account balance update and audit event commit atomically; reserved funds are not changed. The same idempotency key and payload return the original result without consuming another TOTP step. A key used with another employee or different account/payload is rejected. The employee portal refreshes the directory after a successful posting.
+
+Errors:
+
+| Status | When |
+| --- | --- |
+| `400` | Missing/invalid amount, description or currency, currency does not match the account, or amount exceeds currency precision. |
+| `401` | Missing or invalid employee token. |
+| `403` | Token is not full, employee is inactive/locked, or the new posting's TOTP is missing, invalid, stale or replayed. |
+| `404` | Account does not exist. |
+| `409` | Idempotency key was already used by another employee or for a different request. |
+
+This endpoint records a deposit entered by an employee after the funds have been verified through the bank's applicable process; it does not receive or verify cash or an external bank transfer.
+
 ### `POST /api/admin/merchants`
 
 Creates the Bank API identity for an already registered PSP customer. The PSP identity is separate from seller accounts and can be used to initiate payments for any registered business customer. Only one merchant credential is allowed per PSP. Idempotent: no.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listCustomerDirectory } from "../../api/employeeApi.js";
+import AccountDepositModal from "./AccountDepositModal.jsx";
 import {
   DataValue,
   ErrorMessage,
@@ -25,7 +26,9 @@ export default function CustomerDirectoryPanel({ token }) {
   const [page, setPage] = useState(0);
   const [response, setResponse] = useState(null);
   const [failure, setFailure] = useState(null);
-  const requestKey = JSON.stringify([token, page, filters.q, filters.type]);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [selectedAccount, setSelectedAccount] = useState(null);
+  const requestKey = JSON.stringify([token, page, filters.q, filters.type, refreshVersion]);
   const result = response?.requestKey === requestKey ? response.data : null;
   const error = failure?.requestKey === requestKey ? failure.error : null;
   const loading = result === null && error === null;
@@ -173,6 +176,18 @@ export default function CustomerDirectoryPanel({ token }) {
                                 value={account.id}
                                 compact
                               />
+                              <SecondaryButton
+                                className="mt-3"
+                                type="button"
+                                onClick={() =>
+                                  setSelectedAccount({
+                                    ...account,
+                                    customerName: customer.fullName,
+                                  })
+                                }
+                              >
+                                Uplati na račun
+                              </SecondaryButton>
                             </li>
                           ))}
                         </ul>
@@ -205,6 +220,15 @@ export default function CustomerDirectoryPanel({ token }) {
             </div>
           </div>
         </>
+      ) : null}
+      {selectedAccount ? (
+        <AccountDepositModal
+          token={token}
+          account={selectedAccount}
+          customerName={selectedAccount.customerName}
+          onClose={() => setSelectedAccount(null)}
+          onPosted={() => setRefreshVersion((version) => version + 1)}
+        />
       ) : null}
     </div>
   );

@@ -187,6 +187,15 @@ export async function listCustomerDirectory(token, { page = 0, size = 20, q = ""
   return data;
 }
 
+export function depositToAccount(token, accountId, deposit, { idempotencyKey, stepUpCode } = {}) {
+  return withToken(`/api/employee/accounts/${encodeURIComponent(accountId)}/deposits`, token, {
+    method: "POST",
+    body: deposit,
+    idempotencyKey,
+    stepUpCode,
+  });
+}
+
 export function createEmployee(token, stepUpCode, employee) {
   return withToken("/api/admin/employees", token, {
     method: "POST",

@@ -36,6 +36,10 @@ Until this contract exists, the parking system implements against the assumption
 - The bank dev seeder logs synthetic full PAN and CVV values (`DevDataSeeder#printTestCards`). Remove or redesign this output before using any environment with real card data; PCI DSS 3.3/3.4 remain partial. Affects: student 2 and the team.
 - The bank accepts a `returnUrl` from the authenticated PSP request and checks URI syntax, but does not enforce an allowlist. Confirm that the PSP supplies it only from server-side merchant configuration and agree whether the bank also needs an allowlist. Affects: students 1 and 2.
 
+## Bank account deposits
+
+- The employee deposit API records a positive credit but does not receive or verify cash or an external transfer. Define the trusted source, evidence and reconciliation process before using it for real funds. Affects: student 2 and the team.
+
 ## MFA
 
 - Account recovery when a user loses their authenticator device.

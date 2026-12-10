@@ -83,13 +83,14 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0016: Protect customer identity numbers at rest](decisions/0016-customer-identity-data-protection.md) (Proposed)
 - [0017: Separate customer and employee authentication in the Bank](decisions/0017-separate-bank-customer-authentication.md) (Proposed)
 - [0018: Separate PSP bank identity from business sellers](decisions/0018-separate-psp-bank-identity-from-sellers.md)
+- [0019: Record employee account deposits as credit postings](decisions/0019-employee-account-deposits.md) (Proposed)
 
 ### API contracts
 
 - [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
 - [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
 - [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; customer client is not in this scope)
-- [Bank employee business and merchant operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
+- [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
 
 ### Features
@@ -101,3 +102,4 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank customer authentication and self-service API](features/bank-customer-authentication.md) (student 2)
 - [Bank employee administration](features/bank-employee-administration.md) (student 2)
 - [Bank employee web portal](features/bank-employee-web.md) (student 2)
+- [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)

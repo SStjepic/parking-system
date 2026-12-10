@@ -5,6 +5,7 @@ import {
   changeEmployeePassword,
   confirmEmployeeMfa,
   createEmployee,
+  depositToAccount,
   fetchEmployeeProfile,
   issueCard,
   listEmployees,
@@ -126,6 +127,29 @@ describe("employee operations API", () => {
     );
     assert.equal(calls[0].init.headers.Authorization, "Bearer employee-token");
     assert.equal(calls[0].init.cache, "no-store");
+  });
+
+  it("posts account deposits with step-up and idempotency headers without caching", async () => {
+    const response = { depositId: "deposit-id", balanceAfter: "125.0000" };
+    stubFetch(json(201, response));
+
+    assert.deepEqual(await depositToAccount("employee-token", "account/id", {
+      amount: "25.00",
+      currency: "RSD",
+      description: "Cash deposit",
+    }, { idempotencyKey: "request-id", stepUpCode: "123456" }), response);
+    assert.equal(calls[0].url, "/api/employee/accounts/account%2Fid/deposits");
+    assert.equal(calls[0].init.method, "POST");
+    assert.equal(calls[0].init.headers.Authorization, "Bearer employee-token");
+    assert.equal(calls[0].init.headers["X-Step-Up-Code"], "123456");
+    assert.equal(calls[0].init.headers["Idempotency-Key"], "request-id");
+    assert.deepEqual(JSON.parse(calls[0].init.body), {
+      amount: "25.00",
+      currency: "RSD",
+      description: "Cash deposit",
+    });
+    assert.equal(calls[0].init.cache, "no-store");
+    assert.equal(calls[0].init.credentials, "omit");
   });
 
   it("sends step-up codes for employee administration", async () => {

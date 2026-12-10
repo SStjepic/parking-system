@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +25,10 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     List<Account> findByCustomerIdInOrderByAccountNumberAsc(Collection<UUID> customerIds);
 
     Optional<Account> findByIdAndCustomerId(UUID id, UUID customerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") UUID id);
 
     @Modifying(flushAutomatically = true)
     @Query("update Account a set a.reservedBalance = a.reservedBalance + :amount, a.version = a.version + 1 "
