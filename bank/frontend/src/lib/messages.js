@@ -1,4 +1,12 @@
 export const messages = {
+  qr: {
+    title: 'NBS IPS QR',
+    instruction: 'Scan this code with your banking app and confirm the payment on your phone.',
+    imageAlt: 'NBS IPS payment QR code',
+    waiting: 'Waiting for payment confirmation…',
+    connectionError: 'Unable to check the payment. No new payment has been submitted.',
+    retry: 'Try again',
+  },
   loading: "Učitavanje podataka o plaćanju...",
   labels: {
     seller: "Prodavac",
