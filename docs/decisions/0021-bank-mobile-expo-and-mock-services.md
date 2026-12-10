@@ -1,6 +1,6 @@
-# 0015: Bank mobile scaffold uses Expo Go and replaceable local services
+# 0021: Bank mobile scaffold uses Expo Go and replaceable local services
 
-- **Status:** Accepted; visible demo-label rule superseded by [ADR 0016](0016-bank-mobile-english-content.md); web-preview portions superseded by [ADR 0017](0017-bank-mobile-native-platforms-only.md)
+- **Status:** Superseded by [0025](0025-mobile-customer-authentication-integration.md)
 - **Date:** 2026-12-01
 - **Author:** student 4
 - **Affects:** bank mobile app

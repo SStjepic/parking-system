@@ -1,6 +1,6 @@
-# 0016: Bank mobile uses centralized English content
+# 0022: Bank mobile uses centralized English content
 
-- **Status:** Accepted
+- **Status:** Superseded by [0026](0026-serbian-mobile-content-and-development-data.md); local mock behavior superseded by [0025](0025-mobile-customer-authentication-integration.md)
 - **Date:** 2026-12-01
 - **Author:** student 4
 - **Affects:** bank mobile presentation; supersedes the visible demo-label rule in ADR 0015

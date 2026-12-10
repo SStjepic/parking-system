@@ -9,7 +9,7 @@ Diagrams: [system design](diagrams/Sistemi%20elektronskog%20placanja-Dizajn%20si
 | Parking system | Merchant. Users find zones, register vehicles, buy and extend parking. | Users, vehicles, zones, tariffs, parking sessions, parking orders, notifications |
 | PSP (payment processor) | Intermediary between merchants and payment methods. Run by a super admin. Merchants subscribe to payment methods. | Clients (merchants), subscriptions, transactions, payment attempts, refunds, webhook deliveries, audit log |
 | PSP plugins | One service per payment method (bank card/QR, PayPal, crypto), each with its own DB. Not built yet. | Method-specific payment data |
-| Bank | Acquirer. Buyer, seller and PSP business customers have separate Bank customer/account records. Hosts the card form; the planned mobile app will pay QR codes. | Customers, accounts, cards, PSP integration identities, bank transactions, exchange rates |
+| Bank | Acquirer. Buyer, seller and PSP business customers have separate Bank customer/account records. Hosts the card/QR payment page; the native customer app confirms IPS purchases. | Customers, accounts, cards, PSP integration identities, bank transactions, exchange rates |
 | External | PayPal sandbox, a blockchain testnet, an exchange-rate API | — |
 
 The PSP is merchant-agnostic: the parking system is just one client, and any webshop must be able to integrate the same way.
@@ -18,9 +18,9 @@ The PSP is merchant-agnostic: the parking system is just one client, and any web
 
 1. The user picks a zone, vehicle and duration. The parking system validates the zone rules, computes the price and creates a `ParkingOrder` (`CREATED`) with a random `merchantOrderId`.
 2. The parking system calls the PSP to initialize a transaction, authenticated with its API key. The PSP validates the request, creates a `Transaction` (`CREATED`) and returns a URL to its payment-method selection page.
-3. The user is redirected to the PSP and chooses one of the methods the merchant subscribed to. The PSP creates a `PaymentAttempt` and hands off to the method (bank form, QR code, PayPal, crypto address). For card, the PSP initializes a bank transaction using a timestamped HMAC request; the bank returns a one-time payment URL and locks the RSD amount.
+3. The user is redirected to the PSP and chooses one of the methods the merchant subscribed to. The PSP creates a `PaymentAttempt` and hands off to the method (bank form, QR code, PayPal, crypto address). For card or IPS QR, the PSP initializes a bank transaction using a timestamped HMAC request; the bank returns a one-time payment URL and locks the RSD amount.
    For Bank card payments, the HMAC identity represents the PSP; `sellerTaxId` independently identifies the business receiving funds. One PSP identity can serve multiple registered Bank business customers.
-4. The bank receives the card data directly, validates it and reserves the payer's account balance. The PSP can query the bank status or receive a signed, retrying callback from the bank.
+4. Card data is validated directly by the Bank. For IPS, the Bank page displays a correlated NBS PR QR and the authenticated mobile customer confirms the stored purchase. Both methods use the same account reservation lifecycle. The PSP can query the bank status or receive a signed, retrying callback from the bank.
 5. The PSP learns the final status (bank callback, PayPal capture, chain confirmation, polling) and notifies the parking system through a signed webhook with retries.
 6. The parking system verifies the signature, amount and currency, then activates or extends the session, or marks the order as failed. The user is redirected to the parking system's success, failed or error page.
 7. If payment succeeded but the session can't be activated or extended, the parking system requests a refund through the same payment method.
@@ -46,3 +46,6 @@ See [ADR 0001](decisions/0001-business-identifiers-between-systems.md).
 | PSP → Bank | Authenticated PSP | Timestamped HMAC-SHA256, 5-minute freshness window, transactions scoped to PSP credentials; current Bank policy allows every registered PSP to use any registered business as seller; [ADR 0015](decisions/0015-timestamped-hmac-for-psp-bank.md), [ADR 0018](decisions/0018-separate-psp-bank-identity-from-sellers.md) |
 | Bank → PSP (callback) | Signed bank event | HMAC-SHA256, timestamp and event ID; transactional outbox retries ([contract](api/bank-psp.md)) |
 | Bank card form | Only the bank sees card data | One-time payment URL with a TTL, card validation and atomic reservation; CVV is not stored ([ADR 0006](decisions/0006-card-data-storage.md)) |
+
+
+Bank mobile uses the customer authentication pipeline: UUID `CustomerPrincipal`, `CUSTOMER_FULL` and `/api/customer/ips/**`. Initial password change and MFA enrollment are completed at `/customer`; the native app verifies subsequent TOTP logins.

@@ -21,12 +21,5 @@ Until this contract exists, the parking system implements against the assumption
 
 ## Bank mobile app (React Native)
 
-- Location and tooling resolved: `bank/mobile`, Expo Go, TypeScript, local mock services ([ADR 0015](decisions/0015-bank-mobile-expo-and-mock-services.md)).
-- How a device or emulator reaches the bank backend. It runs outside Docker and needs the host's IP rather than `localhost`, and HTTPS later.
-- MFA screens are present according to ADR 0008; real enrollment, token issuance/revocation and the bank API still need agreement ([draft contract](api/bank-mobile.md)). Demo accounts are fixtures, not real bank identities.
-
-- The customer API now permits active individual customers and requires TOTP MFA ([API contract](api/bank-customer.md)); confirm the mobile client's location, dev setup and device-to-backend connectivity when that UI is scoped.
-
-## Bank authentication boundary
-
-- [ADR 0017](decisions/0017-separate-bank-customer-authentication.md) is `Proposed`; team review is needed for separate customer/employee principals and JWT keys. Affects: students 1, 2 and 4.
+- Account, IPS and authentication now use the customer pipeline; first password change and MFA enrollment stay on `/customer`. The native app has no mock mode or enrollment QR.
+- Physical-device camera, SecureStore and reachable API/web URLs require device verification. Metro tunneling does not expose the bank API.

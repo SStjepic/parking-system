@@ -5,7 +5,7 @@
 - **Status:** Implemented
 - **Owners:** Bank: student 2; PSP: student 1 (confirm for payment integration)
 
-The Bank-side contract is implemented under `bank/backend/.../payment/controller/PaymentController.java`. The PSP-side integration is not yet verified. Only `CARD` is currently supported.
+The Bank-side contract is implemented under `bank/backend/.../payment/controller/PaymentController.java`. The PSP-side integration is not yet verified. `CARD` and `QR` are supported. QR uses the same initialization, signed status query, reversal and callback lifecycle; see [IPS and mobile API](bank-ips.md).
 
 ## Authentication
 
@@ -37,7 +37,7 @@ Request:
 | `currency` | string | yes | ISO 4217 code; bank configuration currently allows RSD, EUR, USD and CHF |
 | `stan` | string | yes | 1–32 letters, digits, `_` or `-` |
 | `pspTimestamp` | ISO-8601 instant | yes | PSP transaction timestamp; part of the idempotency key |
-| `method` | string | yes | `CARD` only |
+| `method` | string | yes | `CARD` or `QR` |
 | `returnUrl` | absolute URL | yes | HTTP(S), with host, no user-info or fragment; PSP must source it from server-side merchant configuration |
 
 Response `201` for a new form, `200` for an identical replay:

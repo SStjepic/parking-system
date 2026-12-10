@@ -1,4 +1,4 @@
-# 0017: Bank mobile targets iOS and Android only
+# 0023: Bank mobile targets iOS and Android only
 
 - **Status:** Accepted
 - **Date:** 2026-12-01
