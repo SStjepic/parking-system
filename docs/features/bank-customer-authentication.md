@@ -2,14 +2,14 @@
 
 - **Owner:** student 2
 - **Systems:** Bank backend, Bank frontend
-- **Status:** Customer authentication UI implemented; customer self-service UI remains out of scope
+- **Status:** Customer authentication and account overview UI implemented
 - **Spec:** Bank customer authentication, MFA and access to own banking data
 
 ## Scope
 
-In: authentication for individual customers, required first-login password change, TOTP enrollment/verification, and read-only API access to the caller's own profile, accounts, balances and masked cards. The Bank web frontend at `/customer` provides the login and MFA setup/verification flow.
+In: authentication for individual customers, required first-login password change, TOTP enrollment/verification, and read-only API access to the caller's own profile, accounts, balances and masked cards. The Bank web frontend at `/customer` provides login, MFA setup/verification and an authenticated account overview.
 
-Out: customer account/profile dashboard UI, React Native app, customer-initiated account opening, payments/transfers, password reset, MFA recovery and retrieval of full PAN/CVV.
+Out: customer profile editing, card-detail UI, React Native app, customer-initiated account opening, payments/transfers, password reset, MFA recovery and retrieval of full PAN/CVV.
 
 ## Flow
 
@@ -19,8 +19,9 @@ Out: customer account/profile dashboard UI, React Native app, customer-initiated
 4. A customer without MFA calls setup, scans or imports the returned `otpauthUri` with an authenticator app, then confirms the first TOTP code. The secret is encrypted at rest and shown only in the setup response.
 5. Later logins return `MFA_PENDING`; a valid, not-yet-used TOTP step issues a 30-minute `FULL` token.
 6. With a full token, the customer reads `/me`, `/accounts` and `/accounts/{accountId}/cards`. The principal UUID scopes queries; a foreign account ID is returned as `404`.
+7. The web portal opens an account overview: name/email, the first RSD account sorted by account number, ledger and available balances, plus any remaining owned accounts. Refresh reloads profile/accounts; logout removes credentials from React memory.
 
-The `/customer` page keeps phase tokens and the unconfirmed TOTP setup response in React memory only. Closing or refreshing the page clears them; the customer starts again by logging in. The QR image is generated locally from the returned `otpauthUri`.
+The `/customer` page keeps phase/full tokens and the unconfirmed TOTP setup response in React memory only. Closing or refreshing the page clears them; the customer starts again by logging in. The QR image is generated locally from the returned `otpauthUri`.
 
 ## Rules and validation
 
@@ -52,6 +53,16 @@ The parking/payment special cases 1–8 do not apply to this authentication-only
 - TOTP secrets use `CUSTOMER_TOTP_SECRET`, `CRYPTO_CUSTOMER_TOTP_ENCRYPTION_KEY` and the immutable customer UUID as encryption context. PII encryption keys remain separate.
 - Login/password/code DTOs and token/setup responses redact `toString()`. Audit events record customer ID and action, never password, token, TOTP code, secret or card payload.
 - The Bank handles card data, so relevant authentication and access controls are tracked under PCI DSS requirements 7, 8 and 10 in [the control map](../security/pci-dss.md). Customer identity-number encryption is hardening, not a PCI claim.
+
+## Customer account overview
+
+`frontend/src/components/customer/CustomerDashboard.jsx` reuses existing customer profile/account endpoints after FULL authentication. It displays backend amounts without computing balances, and keeps the mobile app's first-RSD-account selection. No payment/transfer capability or persistence is added.
+
+- Empty accounts and missing RSD account have explicit messages; other currencies remain visible.
+- Refresh clears old balances while loading. Network/API failures show an error and allow refresh; a failed load cannot leave an old balance presented as current.
+- Expiry, including after backgrounding the tab, or a 401/403 from a read clears the full session and returns to login with a safe message.
+- Logout aborts pending requests; late responses cannot repopulate the dashboard. No token/profile/account data is written to browser storage.
+- IPS payment guidance points customers to the native scanner and confirmation flow.
 
 ## Configuration
 
@@ -89,4 +100,5 @@ For a manual browser check, start the Bank profile and open `http://localhost:51
 - `frontend/src/api/customerApi.test.js` and `frontend/src/lib/route.test.js`: customer auth request contract, no-store fetch behavior, response validation and separate `/customer` route.
 - `employee/service/EmployeeMfaServiceTest` and `auth/mfa/TotpServiceTest`: shared employee MFA flow and TOTP algorithm.
 - `crypto/EncryptionServiceTest` and `crypto/CryptoKeyGuardTest`: encryption-purpose isolation and distinct-key validation.
-- Known gaps: no customer account/profile dashboard, password reset, MFA recovery or server-side logout endpoint; MFA recovery is also not designed in ADR 0008.
+- Known gaps: no customer profile editing/card-detail screen, password reset, MFA recovery or server-side logout endpoint; MFA recovery is also not designed in ADR 0008.
+The customer API client tests also cover bearer GET reads, no-store settings, empty/malformed accounts and balances, unauthorized results and cancellation. Dashboard rendering, refresh, empty/error states and session expiry are checked through the browser.
