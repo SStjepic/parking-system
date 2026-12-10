@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.bank.issuing.service;
 
 import java.time.YearMonth;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,14 +49,28 @@ public class CardIssuingService {
 
     @Transactional
     public IssuedCard issue(String actorId, Account account, String holderFullName, CardBrand brand) {
-        return issue(actorId, account, holderFullName, brand, expiryGenerator.generate());
+        return issueCard(actorId, account, holderFullName, brand, expiryGenerator.generate(), null);
     }
 
     @Transactional
     public IssuedCard issue(String actorId, Account account, String holderFullName,
                             CardBrand brand, YearMonth expiry) {
+        return issueCard(actorId, account, holderFullName, brand, expiry, null);
+    }
+
+    @Transactional
+    public IssuedCard issueOnce(String actorId, Account account, String holderFullName,
+                                CardBrand brand, UUID issuanceRequestId) {
+        return issueCard(actorId, account, holderFullName, brand, expiryGenerator.generate(), issuanceRequestId);
+    }
+
+    private IssuedCard issueCard(String actorId, Account account, String holderFullName,
+                                 CardBrand brand, YearMonth expiry, UUID issuanceRequestId) {
         if (account == null || account.getId() == null) {
             throw new IllegalArgumentException("Account must be saved before a card is issued");
+        }
+        if (brand == null || brand == CardBrand.UNKNOWN) {
+            throw new BadRequestException("Unsupported card brand");
         }
         String holderName = CardHolderName.forCard(holderFullName);
         if (!CardHolderName.isValid(holderName)) {
@@ -84,6 +99,7 @@ public class CardIssuingService {
         card.setExpiryMonth((short) expiry.getMonthValue());
         card.setExpiryYear((short) expiry.getYear());
         card.setCardholderName(holderName);
+        card.setIssuanceRequestId(issuanceRequestId);
         Card saved = cards.save(card);
 
         String cvv = cvvService.derive(pan, expiry.getMonthValue(), expiry.getYear());

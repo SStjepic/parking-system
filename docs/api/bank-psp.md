@@ -9,13 +9,13 @@ The Bank sender is implemented; the PSP callback receiver and its contract remai
 
 ## Authentication
 
-The bank sends `X-Merchant-Id`, `X-Timestamp` (Unix epoch seconds), `X-Signature` (lowercase hex HMAC-SHA256) and `X-Event-Id`. The signature uses the merchant's shared HMAC key and covers `timestamp + "\nPOST\n" + raw callback path and query + "\n" + exact UTF-8 body`. The PSP must verify signatures in constant time and reject stale timestamps; it should use the same 300-second window as the Bank API. `X-Event-Id` is also present as JSON `eventId` and is the deduplication key.
+The bank sends `X-Merchant-Id`, `X-Timestamp` (Unix epoch seconds), `X-Signature` (lowercase hex HMAC-SHA256) and `X-Event-Id`. The signature uses the PSP's shared per-PSP HMAC key and covers `timestamp + "\nPOST\n" + raw callback path and query + "\n" + exact UTF-8 body`. The PSP must verify signatures in constant time and reject stale timestamps; it should use the same 300-second window as the Bank API. `X-Event-Id` is also present as JSON `eventId` and is the deduplication key.
 
 ## Endpoints
 
 ### `POST {merchant.callbackUrl}`
 
-Notify the PSP when a bank transaction reaches a reportable status. The destination URL is merchant configuration stored by the bank, including its path and optional query string. Idempotent at the consumer on `eventId`; the sender may retry the same event.
+Notify the PSP when a bank transaction reaches a reportable status. The destination URL is the PSP integration's callback configuration stored by the bank, including its path and optional query string. Idempotent at the consumer on `eventId`; the sender may retry the same event.
 
 Request:
 

@@ -9,12 +9,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import rs.ac.uns.sep.team15.bank.account.model.Account;
+import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
 
 @Entity
 @Table(name = "merchant")
@@ -31,9 +31,9 @@ public class Merchant {
     @Column(nullable = false)
     private String name;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
-    private Account account;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "psp_customer_id", nullable = false, unique = true)
+    private BankCustomer pspCustomer;
 
     @Column(name = "hmac_key_ciphertext", nullable = false, length = 512)
     private String hmacKeyCiphertext;

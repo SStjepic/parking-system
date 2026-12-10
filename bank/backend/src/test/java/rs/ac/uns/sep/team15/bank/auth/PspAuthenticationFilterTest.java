@@ -12,9 +12,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,7 @@ import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
 import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
 import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
 import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
+import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
 import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
 import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
@@ -87,10 +90,13 @@ class PspAuthenticationFilterTest {
     }
 
     private Merchant createMerchant(String id, byte[] hmacKey, boolean active) {
+        String registration = String.format(Locale.ROOT, "%08d",
+                ThreadLocalRandom.current().nextInt(10_000_001, 99_999_999));
         BankCustomer customer = new BankCustomer();
-        customer.setCustomerType(CustomerType.INDIVIDUAL);
+        customer.setCustomerType(CustomerType.BUSINESS);
         customer.setFullName("Auth Test");
         customer.setEmail(UUID.randomUUID() + "@test.local");
+        customer.setTaxId(registration + TaxIdValidator.checkDigit(registration));
         customers.save(customer);
 
         Account account = new Account();
@@ -102,7 +108,7 @@ class PspAuthenticationFilterTest {
         Merchant created = new Merchant();
         created.setPspMerchantId(id);
         created.setName("Test PSP");
-        created.setAccount(account);
+        created.setPspCustomer(customer);
         created.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY, id,
                 Base64.getEncoder().encodeToString(hmacKey)));
         created.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");

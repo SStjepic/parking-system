@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.bank.seed;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,9 +12,12 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +39,7 @@ import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 @SpringBootTest
 @ActiveProfiles({"dev", "test"})
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class DevDataSeederTest {
 
     @Autowired DevDataSeeder seeder;
@@ -59,7 +64,8 @@ class DevDataSeederTest {
         assertEquals("MRC-DEV-PSP", merchant.getPspMerchantId());
         assertTrue(merchant.isActive());
         assertEquals(seed.callbackUrl(), merchant.getCallbackUrl());
-        assertEquals("RSD", merchant.getAccount().getCurrency());
+        assertEquals(seed.taxId(), merchant.getPspCustomer().getTaxId());
+        assertEquals("RSD", accountOf(DevDataSeeder.PSP_EMAIL).getCurrency());
         assertEquals(seed.hmacKey(), encryption.decrypt(
                 EncryptionPurpose.MERCHANT_HMAC_KEY, seed.merchantId(), merchant.getHmacKeyCiphertext()));
     }
@@ -68,8 +74,12 @@ class DevDataSeederTest {
     void legalEntitiesCanBeFoundByTaxIdAndHaveTheirOwnAccounts() {
         BankCustomer parking = customers.findByTaxId(seedProperties.parking().taxId()).orElseThrow();
         BankCustomer webshop = customers.findByTaxId(seedProperties.webshop().taxId()).orElseThrow();
+        BankCustomer psp = customers.findByTaxId(seedProperties.psp().taxId()).orElseThrow();
         assertEquals(CustomerType.BUSINESS, parking.getCustomerType());
         assertEquals(CustomerType.BUSINESS, webshop.getCustomerType());
+        assertEquals(CustomerType.BUSINESS, psp.getCustomerType());
+        assertNotEquals(psp.getId(), parking.getId());
+        assertNotEquals(psp.getId(), webshop.getId());
 
         Account parkingAccount = accounts.findByCustomerId(parking.getId()).get(0);
         Account webshopAccount = accounts.findByCustomerId(webshop.getId()).get(0);
@@ -123,6 +133,22 @@ class DevDataSeederTest {
             assertEquals(panHashService.hash(pan), card.getPanHash());
             String cvv = cvvService.derive(pan, card.getExpiryMonth(), card.getExpiryYear());
             assertTrue(cvvService.verify(pan, card.getExpiryMonth(), card.getExpiryYear(), cvv));
+        }
+    }
+
+    @Test
+    void runningTheSeedNeverLogsCardData(CapturedOutput output) {
+        seeder.run(new DefaultApplicationArguments());
+
+        String logs = output.getAll();
+        for (String email : List.of(DevDataSeeder.RICH, DevDataSeeder.POOR,
+                DevDataSeeder.EXPIRED, DevDataSeeder.SHARED)) {
+            for (Card card : cards.findByAccountId(accountOf(email).getId())) {
+                String pan = encryption.decrypt(EncryptionPurpose.CARD_PAN, card.getPanHash(), card.getPanCiphertext());
+                String cvv = cvvService.derive(pan, card.getExpiryMonth(), card.getExpiryYear());
+                assertFalse(logs.contains(pan), "Seeder logs must not contain a PAN");
+                assertFalse(logs.contains("CVV " + cvv), "Seeder logs must not label a CVV");
+            }
         }
     }
 

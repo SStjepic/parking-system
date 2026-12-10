@@ -115,7 +115,8 @@ public class CardPaymentService {
         try {
             return tx.execute(status -> verifyAndReserve(id, input, now));
         } catch (RuntimeException e) {
-            log.error("Card payment for transaction {} failed unexpectedly", id, e);
+            log.error("Card payment for transaction {} failed unexpectedly ({})", id,
+                    e.getClass().getSimpleName());
             markFailed(id);
             throw new InternalServerErrorException("Payment could not be processed");
         }

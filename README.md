@@ -6,7 +6,7 @@ by the development images.
 
 | Profile | Services | Backend | Vite | PostgreSQL | Database |
 | --- | --- | --- | --- | --- | --- |
-| `bank` | `bank-db`, `bank-backend`, `bank-frontend` (+ DB forwarder) | 8081 | 5171 | 5431 | bank |
+| `bank` | `bank-db`, `bank-db-roles` (one-shot), `bank-backend`, `bank-frontend` (+ DB forwarder) | 8081 | 5171 | 5431 | bank |
 | `parking` | `parking-db`, `parking-backend`, `parking-frontend` (+ DB forwarder) | 8082 | 5172 | 5432 | parking_system |
 | `payment-processor` | `payment-processor-db`, `payment-processor-backend`, `payment-processor-frontend` (+ DB forwarder) | 8083 | 5173 | 5433 | payment_processor |
 
@@ -105,21 +105,38 @@ Networks follow the separate data ownership in
   itself stays fully internal. The admin network contains only that forwarder;
   frontends and other systems cannot resolve it. Local IDEs and host backends can
   use the localhost port. No database is shared between systems (each uses the
-  same development-only `postgres/postgres` credentials).
+  same development-only `postgres/postgres` administrator credentials).
 
 The diagram's future PSP plugins are separate services with their own databases;
 they are not implemented or added to this stack yet.
 
-The local database username and password are both `postgres`. Flyway runs on
-backend startup from `src/main/resources/db/migration`. `V1__init.sql` creates no
-application tables; Flyway initializes only its history table in `public`. Add
-application tables in subsequent migrations. Hibernate validates the schema
+The Bank Compose profile bootstraps separate development-only `bank_runtime` and
+`bank_migrator` roles before starting the backend. The runtime role has DML access
+but no DDL rights; Flyway connects with the migration role. Configure
+`BANK_POSTGRES_PASSWORD`, `BANK_DB_RUNTIME_PASSWORD`, and
+`BANK_DB_MIGRATOR_PASSWORD` through a private local environment when overriding
+the development defaults. The other systems still use their development
+`postgres/postgres` database credentials. Flyway runs on Bank backend startup
+from `src/main/resources/db/migration`; PostgreSQL-specific migrations are in
+`db/migration-postgresql` (activated by the `postgresql` Spring profile).
+`V1__init.sql` creates no application tables; Hibernate validates the schema
 without creating or updating it.
 
-For host development, install Java 21 and Node 24, start the required database,
-then run `./mvnw spring-boot:run` from the backend and `npm ci && npm run dev` from
-the frontend. Host backend defaults use `localhost:543X`; override `DB_URL`,
-`DB_USERNAME`, and `DB_PASSWORD` for other PostgreSQL instances.
+After the Bank backend is healthy, verify the live PostgreSQL grants and
+append-only triggers with:
+
+```sh
+docker compose exec -T bank-db psql -U postgres -d bank -v ON_ERROR_STOP=1 -f /opt/bank/verify-db-hardening.sql
+```
+
+For host development, install Java 21 and Node 24, start the Bank database and
+role bootstrap (`docker compose --profile bank up -d --wait bank-db-roles`), then
+run `./mvnw -Dspring-boot.run.profiles=dev,postgresql spring-boot:run` from the
+backend, and `npm ci && npm run dev` from the frontend. Host Bank backend defaults
+use `localhost:5431`, `bank_runtime`, and
+`bank_migrator`; override `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`,
+`FLYWAY_DB_URL`, `FLYWAY_DB_USERNAME`, and `FLYWAY_DB_PASSWORD` for other
+PostgreSQL instances.
 
 Security permits all requests, with CSRF, form login, and HTTP Basic disabled.
 CORS allows all three local Vite origins; override the comma-separated

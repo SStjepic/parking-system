@@ -17,7 +17,10 @@ public class DevKeyGuard {
             "ZGV2LW9ubHktbWVyY2hhbnQta2V5LWVuYy0zMmJ5dGU=",
             "ZGV2LW9ubHktdG90cC1zZWNyZXQtZW5jLTMyYnl0ZSE=",
             "ZGV2LW9ubHktcGFuLWhhc2gta2V5LTMyLWJ5dGVzISE=",
-            "ZGV2LW9ubHktY3Z2LWRlcml2ZS1rZXktMzJieXRlcyE=");
+            "ZGV2LW9ubHktY3Z2LWRlcml2ZS1rZXktMzJieXRlcyE=",
+            "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=",
+            "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+            "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=");
 
     public DevKeyGuard(CryptoProperties properties, Environment environment) {
         if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
@@ -28,7 +31,10 @@ public class DevKeyGuard {
                 String.valueOf(properties.merchantKeyEncryptionKey()),
                 String.valueOf(properties.totpEncryptionKey()),
                 String.valueOf(properties.panHashKey()),
-                String.valueOf(properties.cvvKey()));
+                String.valueOf(properties.cvvKey()),
+                String.valueOf(properties.customerPiiEncryptionKey()),
+                String.valueOf(properties.customerPiiHashKey()),
+                String.valueOf(properties.customerTotpEncryptionKey()));
         for (String key : configured) {
             if (KNOWN_DEV_KEYS.contains(key.trim())) {
                 throw new IllegalStateException(

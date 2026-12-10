@@ -17,6 +17,6 @@ final class CryptoTestKeys {
     }
 
     static CryptoProperties properties() {
-        return new CryptoProperties(key(1), key(2), key(3), key(4), key(5));
+        return new CryptoProperties(key(1), key(2), key(3), key(4), key(5), key(11), key(12), key(13));
     }
 }

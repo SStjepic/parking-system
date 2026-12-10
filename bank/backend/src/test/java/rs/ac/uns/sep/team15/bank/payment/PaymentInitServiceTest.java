@@ -107,7 +107,8 @@ class PaymentInitServiceTest {
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId("MRC-T-" + UUID.randomUUID().toString().substring(0, 12));
         merchant.setName("Test PSP");
-        merchant.setAccount(newAccount(customer));
+        newAccount(customer);
+        merchant.setPspCustomer(customer);
         merchant.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY,
                 merchant.getPspMerchantId(), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
