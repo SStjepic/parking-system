@@ -64,6 +64,7 @@ public class SecurityConfig {
                 .addFilterBefore(customerFilter, AuthorizationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/public/exchange/convert").permitAll()
                         .requestMatchers("/api/bank/pay/**").permitAll()
                         .requestMatchers("/api/bank/payments", "/api/bank/payments/**").hasRole("PSP")
                         .requestMatchers(HttpMethod.POST, "/api/employee/auth/login").permitAll()
