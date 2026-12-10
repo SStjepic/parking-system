@@ -97,6 +97,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/customer/me", "/api/customer/accounts",
                                 "/api/customer/accounts/*/cards")
                         .hasAuthority("CUSTOMER_FULL")
+                        .requestMatchers("/api/customer/ips/**").hasAuthority("CUSTOMER_FULL")
                         .requestMatchers("/api/customer/**").denyAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e

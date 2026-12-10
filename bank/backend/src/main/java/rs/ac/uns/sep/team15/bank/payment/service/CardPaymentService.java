@@ -87,13 +87,17 @@ public class CardPaymentService {
                     transaction.getAmountRsd().setScale(2, RoundingMode.HALF_UP).toPlainString(),
                     transaction.getExchangeRate().toPlainString(),
                     transaction.getExpiresAt().toString(),
-                    ACCEPTED_BRANDS);
+                    ACCEPTED_BRANDS,
+                    transaction.getMethod().name());
         });
     }
 
     public CardPaymentResult pay(String paymentId, CardInput input) {
         Instant now = clock.instant();
         BankTransaction found = findOpen(paymentId, now);
+        if (found.getMethod() != rs.ac.uns.sep.team15.bank.payment.model.BankPaymentMethod.CARD) {
+            throw new NotFoundException(NOT_FOUND);
+        }
 
         Map<String, String> errors = CardInputValidator.validate(input, YearMonth.now(clock));
         if (!errors.isEmpty()) {
