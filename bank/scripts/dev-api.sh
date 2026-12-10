@@ -80,9 +80,9 @@ payment_status() {
   printf '%s\n' "$STATUS_RESPONSE"
 }
 
-# card_payload [email]  -> sets PAYLOAD from a fictional dev card in the bank log; never prints card data
+# card_payload [email]  -> prompts silently for a fictional card; sets PAYLOAD without printing card data
 card_payload() {
-  local email=${1:-rich@dev.local} name line pan exp cvv
+  local email=${1:-rich@dev.local} name pan exp cvv
   _require_local_bank || return 1
   PAYLOAD=
   case "$email" in
@@ -92,16 +92,14 @@ card_payload() {
     shared@dev.local) name="Jovana Jovanovic" ;;
     *) echo "unknown seeded buyer: $email"; return 1 ;;
   esac
-  line=$(docker compose logs --no-color bank-backend 2>/dev/null | grep "$email" | grep "PAN " | tail -1)
-  if [ -z "$line" ]; then
-    printf 'No seeded dev card found in bank-backend logs; check that dev seeding is enabled\n' >&2
-    return 1
-  fi
-  pan=$(printf '%s\n' "$line" | sed -E 's/.*PAN ([0-9]+).*/\1/')
-  exp=$(printf '%s\n' "$line" | sed -E 's/.* exp ([0-9]{2}\/[0-9]{2}).*/\1/')
-  cvv=$(printf '%s\n' "$line" | sed -E 's/.*CVV ([0-9]{3}).*/\1/')
+  read -r -s -p 'Fictional test card PAN (hidden): ' pan || return 1
+  printf '\n' >&2
+  read -r -s -p 'Expiry MM/YY (hidden): ' exp || return 1
+  printf '\n' >&2
+  read -r -s -p 'CVV (hidden): ' cvv || return 1
+  printf '\n' >&2
   if ! [[ "$pan" =~ ^[0-9]{16}$ && "$exp" =~ ^[0-9]{2}/[0-9]{2}$ && "$cvv" =~ ^[0-9]{3}$ ]]; then
-    printf 'Seeded card details could not be read from bank-backend logs\n' >&2
+    printf 'Card details must be a 16-digit PAN, MM/YY expiry and 3-digit CVV\n' >&2
     return 1
   fi
   PAYLOAD=$(printf '{"pan":"%s","expiry":"%s","securityCode":"%s","cardHolderName":"%s"}' "$pan" "$exp" "$cvv" "$name")
@@ -126,7 +124,11 @@ card_payment_flow() {
   new_payment "$amount" "$currency" || return 1
   payment_form "$PAYMENT_ID" || return 1
   card_payload "$email" || return 1
-  pay_card "$PAYMENT_ID" "$PAYLOAD" || return 1
+  if ! pay_card "$PAYMENT_ID" "$PAYLOAD"; then
+    PAYLOAD=
+    return 1
+  fi
+  PAYLOAD=
   payment_status "$STAN"
 }
 

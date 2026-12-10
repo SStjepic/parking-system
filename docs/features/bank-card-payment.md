@@ -63,7 +63,7 @@ The system-to-system contracts are [PSP → Bank](../api/psp-bank.md) and [Bank 
 - PSP requests and callbacks use timestamped HMAC-SHA256 signatures and constant-time comparison. See [ADR 0015](../decisions/0015-timestamped-hmac-for-psp-bank.md). HMAC does not replace the required TLS transport.
 - The random payment ID is a short-lived bearer capability. Payment responses use `Cache-Control: no-store`; card DTO stringification is redacted.
 - Payment operations, authentication failures and callback outcomes are recorded in the bank audit table. Full payment request bodies and card values must not be logged.
-- **Known gap:** the dev-only `DevDataSeeder#printTestCards` logs synthetic PAN and CVV values. This violates the no-card-data-in-logs rule even though the fixtures are fictional; PCI DSS 3.3/3.4 remain partial until this output is removed or otherwise made safe. Never use real card data in development.
+- The development seeder does not print card data. `SensitivePaymentRequestLogFilter` logs only a fixed operation label, HTTP status and duration for card-payment and issuance endpoints; it does not read or log bodies, headers, query strings, response bodies or resource IDs. Never use real card data in development.
 - The PSP must pass a return URL from its server-side merchant configuration, not from browser input. The bank currently validates only HTTP(S), host, length and URI syntax; it does not enforce a merchant-specific host allowlist.
 - PCI control status and code references are tracked in [pci-dss.md](../security/pci-dss.md).
 
@@ -92,7 +92,7 @@ The backend tests use H2 in PostgreSQL mode, test fixtures and HTTP stubs; they 
 docker compose run --rm --no-deps bank-backend mvn -B test
 ```
 
-For a manual run, first configure the Bank backend with local-only crypto/JWT keys and seed properties (Compose forwards the variables but does not provide their values), including `app.seed.enabled=true`. Then start the Bank profile and use Bash from the repository root:
+For a manual run, first configure the Bank backend with local-only crypto/JWT keys and seed properties (Compose forwards the variables but does not provide their values), including `app.seed.enabled=true`. Since the seeder no longer prints cards, issue a card to the `rich@dev.local` account through the employee portal and retain the one-time response for this test. Then start the Bank profile and use Bash from the repository root:
 
 ```bash
 docker compose --profile bank up --build --wait
@@ -100,9 +100,9 @@ source bank/scripts/dev-api.sh
 card_payment_flow
 ```
 
-This initializes a RSD 250 payment, fetches the bank form details, submits the fictional `rich@dev.local` dev card, and queries status. The function sets `PAYMENT_ID`, `PAYMENT_URL`, `STAN` and, on success, `GLOBAL_TRANSACTION_ID`; use `reverse_payment "$GLOBAL_TRANSACTION_ID"` to release the reservation. Other helpers are `new_payment`, `payment_form`, `card_payload`, `pay_card`, `payment_status` and `payment_url`. `BANK_URL` is restricted to localhost; `PSP_ID`, `PSP_KEY` and `SELLER_TAX_ID` must match the local seed. The test card payload stays in the shell variable and is not printed.
+This initializes a RSD 250 payment, fetches the bank form details, prompts without echo for the fictional card PAN/expiry/CVV, submits the card for `rich@dev.local`, and queries status. The function sets `PAYMENT_ID`, `PAYMENT_URL`, `STAN` and, on success, `GLOBAL_TRANSACTION_ID`; use `reverse_payment "$GLOBAL_TRANSACTION_ID"` to release the reservation. Other helpers are `new_payment`, `payment_form`, `card_payload`, `pay_card`, `payment_status` and `payment_url`. `BANK_URL` is restricted to localhost; `PSP_ID`, `PSP_KEY` and `SELLER_TAX_ID` must match the local seed. The helper does not read Docker logs, and clears its payload after submission; use only fictional details from the one-time issuance response.
 
-For a browser test, use `payment_url` instead of `card_payment_flow`, open the printed URL at `http://localhost:5171/pay/{paymentId}`, and submit a fictional seeded card. The default return URL is `http://localhost:5173/payments/return`; the result page remains usable through its manual continue button if that PSP URL is unavailable. The dev seeder still prints synthetic PAN/CVV values to container logs so the helper can read the fixture; never use real secrets or card values in test configuration or logs.
+For a browser test, use `payment_url` instead of `card_payment_flow`, open the printed URL at `http://localhost:5171/pay/{paymentId}`, and submit the fictional card whose one-time details were obtained during employee issuance. The default return URL is `http://localhost:5173/payments/return`; the result page remains usable through its manual continue button if that PSP URL is unavailable. PAN/CVV are not emitted in application logs; never use real secrets or card values in test configuration or logs.
 
 ## Tests
 

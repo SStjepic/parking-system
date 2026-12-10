@@ -84,12 +84,13 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0017: Separate customer and employee authentication in the Bank](decisions/0017-separate-bank-customer-authentication.md) (Proposed)
 - [0018: Separate PSP bank identity from business sellers](decisions/0018-separate-psp-bank-identity-from-sellers.md)
 - [0019: Record employee account deposits as credit postings](decisions/0019-employee-account-deposits.md) (Proposed)
+- [0020: Separate Bank runtime and migration database roles](decisions/0020-bank-database-runtime-privileges.md)
 
 ### API contracts
 
 - [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
 - [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
-- [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; customer client is not in this scope)
+- [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; authentication page at `/customer`, customer data UI out of scope)
 - [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
 

@@ -83,7 +83,7 @@ All fields in this request are required. JMBG must be 13 digits with a valid che
 - Name, address, date of birth, nationality and phone number remain regular customer columns; the opening response does not return them individually.
 - PAN is encrypted and separately hashed; only last four digits are retained for later display. CVV is derived for the issuance response and is never stored. The issuance DTO redacts its `toString()` and successful responses are `no-store`.
 - Audit records contain actor, action and resource identifiers, not temporary passwords or card data.
-- The one-time employee issuance response is the only API response in this feature that contains full PAN/CVV. The dev seeder's synthetic PAN/CVV log output remains a known gap; see [PCI DSS controls](../security/pci-dss.md).
+- The one-time employee issuance response is the only API response in this feature that contains full PAN/CVV. The dev seeder does not print card data; the sensitive endpoint logger records only operation category, status and duration. See [PCI DSS controls](../security/pci-dss.md).
 
 ## Configuration
 

@@ -33,7 +33,6 @@ Until this contract exists, the parking system implements against the assumption
 
 - The Bank implements its PSP API and callback sender, but the PSP callback receiver and the mapping of bank `RESERVED` to the PSP's final payment status are not implemented/agreed. Agree the receiver URL, signature verification, idempotency on `eventId`, and status/error mapping before end-to-end integration. Affects: students 1 and 2.
 - The bank dev Compose service forwards the eight required `CRYPTO_*` keys and separate JWT secrets, but does not set their values or `app.seed.*` properties; optional seed data therefore cannot be used from the documented stack as-is. Agree a safe local-only setup and test-data procedure without committing secrets. Affects: student 2.
-- The bank dev seeder logs synthetic full PAN and CVV values (`DevDataSeeder#printTestCards`). Remove or redesign this output before using any environment with real card data; PCI DSS 3.3/3.4 remain partial. Affects: student 2 and the team.
 - The bank accepts a `returnUrl` from the authenticated PSP request and checks URI syntax, but does not enforce an allowlist. Confirm that the PSP supplies it only from server-side merchant configuration and agree whether the bank also needs an allowlist. Affects: students 1 and 2.
 
 ## Bank account deposits

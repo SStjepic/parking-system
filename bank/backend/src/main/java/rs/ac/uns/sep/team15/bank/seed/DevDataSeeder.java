@@ -6,8 +6,6 @@ import java.time.YearMonth;
 import java.util.Base64;
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,10 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import rs.ac.uns.sep.team15.bank.account.model.Account;
 import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
-import rs.ac.uns.sep.team15.bank.card.model.Card;
 import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
 import rs.ac.uns.sep.team15.bank.card.repository.CardRepository;
-import rs.ac.uns.sep.team15.bank.crypto.service.CvvService;
 import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionPurpose;
 import rs.ac.uns.sep.team15.bank.crypto.service.EncryptionService;
 import rs.ac.uns.sep.team15.bank.customer.model.BankCustomer;
@@ -48,9 +44,6 @@ public class DevDataSeeder implements ApplicationRunner {
     public static final String EXPIRED = "expired@dev.local";
     public static final String SHARED = "shared@dev.local";
 
-    private static final Logger log = LoggerFactory.getLogger(DevDataSeeder.class);
-    private static final List<String> BUYER_EMAILS = List.of(RICH, POOR, EXPIRED, SHARED);
-
     private record CardSpec(CardBrand brand, boolean expired) {
     }
 
@@ -62,14 +55,13 @@ public class DevDataSeeder implements ApplicationRunner {
     private final AccountNumberGenerator accountNumbers;
     private final CardIssuingService issuing;
     private final EncryptionService encryption;
-    private final CvvService cvvService;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public DevDataSeeder(SeedProperties properties, BankCustomerRepository customers,
                          AccountRepository accounts, MerchantRepository merchants, CardRepository cards,
                          AccountNumberGenerator accountNumbers, CardIssuingService issuing,
-                         EncryptionService encryption, CvvService cvvService, Clock clock,
+                         EncryptionService encryption, Clock clock,
                          PlatformTransactionManager transactionManager) {
         this.properties = properties;
         this.customers = customers;
@@ -79,7 +71,6 @@ public class DevDataSeeder implements ApplicationRunner {
         this.accountNumbers = accountNumbers;
         this.issuing = issuing;
         this.encryption = encryption;
-        this.cvvService = cvvService;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
     }
@@ -87,7 +78,6 @@ public class DevDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         tx.executeWithoutResult(status -> seed());
-        tx.executeWithoutResult(status -> printTestCards());
     }
 
     private void seed() {
@@ -184,25 +174,4 @@ public class DevDataSeeder implements ApplicationRunner {
                 + " must be Base64 and exactly 32 bytes");
     }
 
-    private void printTestCards() {
-        StringBuilder out = new StringBuilder("\n=== DEV TEST CARDS (fictional, development profile only) ===\n");
-        for (String email : BUYER_EMAILS) {
-            customers.findByEmail(email).ifPresent(customer ->
-                    accounts.findByCustomerId(customer.getId()).forEach(account ->
-                            cards.findByAccountId(account.getId()).forEach(card ->
-                                    out.append(describe(email, account, card)).append('\n'))));
-        }
-        out.append("=== PSP ").append(properties.psp().merchantId())
-                .append("  sellers (PIB): ").append(properties.parking().taxId())
-                .append(", ").append(properties.webshop().taxId()).append(" ===");
-        log.info(out.toString());
-    }
-
-    private String describe(String email, Account account, Card card) {
-        String pan = encryption.decrypt(EncryptionPurpose.CARD_PAN, card.getPanHash(), card.getPanCiphertext());
-        String cvv = cvvService.derive(pan, card.getExpiryMonth(), card.getExpiryYear());
-        return String.format("%-18s PAN %s  exp %02d/%02d  CVV %s  name %-18s balance %s RSD",
-                email, pan, card.getExpiryMonth(), card.getExpiryYear() % 100, cvv,
-                card.getCardholderName(), account.getBalance().toPlainString());
-    }
 }

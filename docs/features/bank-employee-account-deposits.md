@@ -31,6 +31,7 @@ Out:
 - The account ID comes from the employee-selected path, and the backend verifies the account exists; no client-supplied balance is accepted.
 - Only a positive `CREDIT` is supported. Currency must be a supported ISO 4217 code matching the account, and the amount cannot exceed its fraction precision.
 - A posting records the employee ID, account, positive amount, currency, description, before/after balance and `Instant` timestamp. The application does not update or delete postings; the account update, posting and audit event are atomic.
+- PostgreSQL grants the Bank runtime role `INSERT`/`SELECT` but not `UPDATE`/`DELETE` on `account_deposit`; a database trigger also rejects mutation attempts. Audit rows use the same database protection.
 - The account row is pessimistically locked while the balance is calculated and updated, preventing lost credits from concurrent deposits.
 - A unique idempotency UUID makes identical retries by the same employee return the original result. Reusing the key for another employee, account or payload returns `409`.
 - `reservedBalance` is untouched; `availableBalance` remains `balance - reservedBalance`.
