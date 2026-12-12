@@ -294,6 +294,11 @@ services:
       CORS_ALLOWED_ORIGINS: http://localhost:5171,http://localhost:5172,http://localhost:5173
       PSP_BOOTSTRAP_ADMIN_EMAIL: ${PSP_BOOTSTRAP_ADMIN_EMAIL:-admin@gmail.com}
       PSP_BOOTSTRAP_ADMIN_PASSWORD: ${PSP_BOOTSTRAP_ADMIN_PASSWORD:-admin1234567}
+      PSP_OUTBOX_KEY: "${PSP_OUTBOX_KEY:-}"
+      PSP_SMTP_HOST: ${PSP_SMTP_HOST:-smtp.gmail.com}
+      PSP_SMTP_PORT: ${PSP_SMTP_PORT:-587}
+      PSP_SMTP_USERNAME: ${PSP_SMTP_USERNAME:-}
+      PSP_SMTP_PASSWORD: ${PSP_SMTP_PASSWORD:-}
     ports:
       - "127.0.0.1:8083:8083"
     volumes:

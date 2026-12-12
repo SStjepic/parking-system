@@ -12,6 +12,7 @@ import jakarta.persistence.LockModeType;
 public interface PspUserRepository extends JpaRepository<PspUser, UUID> {
 
     Optional<PspUser> findByEmail(String email);
+    boolean existsByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select user from PspUser user where user.email = :email")

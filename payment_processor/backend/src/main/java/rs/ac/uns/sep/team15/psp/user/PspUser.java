@@ -49,6 +49,34 @@ public class PspUser {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "merchant_id")
+    private UUID merchantId;
+
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
+    @Column(name = "temp_password_expires_at")
+    private Instant tempPasswordExpiresAt;
+
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
+
+    public static PspUser newMerchantUser(String email, String tempPasswordHash,
+                                          UUID merchantId, Instant now, Instant tempPasswordExpiresAt) {
+        PspUser u = new PspUser(email, tempPasswordHash, PspRole.MERCHANT, now);
+        u.merchantId = merchantId;
+        u.mustChangePassword = true;
+        u.tempPasswordExpiresAt = tempPasswordExpiresAt;
+        return u;
+    }
+
+    public void changePassword(String newHash, Instant now) {
+        this.passwordHash = newHash;
+        this.mustChangePassword = false;
+        this.tempPasswordExpiresAt = null;
+        this.passwordChangedAt = now;
+    }
+
     public PspUser(String email, String passwordHash, PspRole role, Instant createdAt) {
         this.email = normalizeEmail(email);
         this.passwordHash = passwordHash;
@@ -62,6 +90,10 @@ public class PspUser {
 
     public boolean isLocked(Instant now) {
         return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    public boolean isTemporaryPasswordExpired(Instant now) {
+        return mustChangePassword && (tempPasswordExpiresAt == null || !now.isBefore(tempPasswordExpiresAt));
     }
 
     public boolean recordFailedLogin(Instant now) {

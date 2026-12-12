@@ -31,6 +31,9 @@ public class PspAuditEvent {
     @Column(name = "actor_email", length = 254)
     private String actorEmail;
 
+    @Column(name = "resource_id")
+    private UUID resourceId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private AuditAction action;
@@ -41,11 +44,13 @@ public class PspAuditEvent {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    public PspAuditEvent(AuditAction action, UUID actorUserId, String actorEmail, String ipAddress, Instant createdAt) {
+    public PspAuditEvent(AuditAction action, UUID actorUserId, String actorEmail,
+                         String ipAddress, UUID resourceId, Instant createdAt) {
         this.action = action;
         this.actorUserId = actorUserId;
         this.actorEmail = actorEmail;
         this.ipAddress = ipAddress;
+        this.resourceId = resourceId;
         this.createdAt = createdAt;
     }
 }

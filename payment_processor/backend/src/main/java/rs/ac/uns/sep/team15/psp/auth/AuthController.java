@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import rs.ac.uns.sep.team15.psp.auth.dto.LoginRequest;
+import rs.ac.uns.sep.team15.psp.auth.dto.TemporaryPasswordUpdateRequest;
 import rs.ac.uns.sep.team15.psp.auth.dto.UserResponse;
 
 @RestController
@@ -47,17 +49,32 @@ public class AuthController {
     UserResponse login(@Valid @RequestBody LoginRequest body,
             HttpServletRequest request, HttpServletResponse response) {
         AuthenticatedUser user = authService.login(body, request.getRemoteAddr());
-        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null, List.of());
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
         SecurityContext context = securityContextHolderStrategy.createEmptyContext();
         context.setAuthentication(authentication);
         securityContextHolderStrategy.setContext(context);
         securityContextRepository.saveContext(context, request, response);
-        return new UserResponse(user.id(), user.email(), user.role());
+        return UserResponse.from(user);
     }
 
     @GetMapping("/me")
     UserResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return new UserResponse(user.id(), user.email(), user.role());
+        return UserResponse.from(user);
+    }
+
+    @PostMapping("/password")
+    UserResponse updateTemporaryPassword(@Valid @RequestBody TemporaryPasswordUpdateRequest request,
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            HttpServletRequest servletRequest, HttpServletResponse response) {
+        AuthenticatedUser user = authService.updateTemporaryPassword(principal, request, servletRequest.getRemoteAddr());
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
+        SecurityContext context = securityContextHolderStrategy.createEmptyContext();
+        context.setAuthentication(authentication);
+        securityContextHolderStrategy.setContext(context);
+        securityContextRepository.saveContext(context, servletRequest, response);
+        return UserResponse.from(user);
     }
 }

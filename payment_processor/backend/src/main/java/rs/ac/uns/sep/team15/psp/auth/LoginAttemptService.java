@@ -36,7 +36,8 @@ public class LoginAttemptService {
     @Transactional
     public Optional<AuthenticatedUser> recordSuccess(String email, String ipAddress) {
         Optional<PspUser> found = users.findForUpdateByEmail(email);
-        if (found.isEmpty() || found.get().isLocked(Instant.now(clock))) {
+        Instant now = Instant.now(clock);
+        if (found.isEmpty() || found.get().isLocked(now) || found.get().isTemporaryPasswordExpired(now)) {
             audit.record(AuditAction.LOGIN_FAILURE, found.map(PspUser::getId).orElse(null), email, ipAddress);
             return Optional.empty();
         }
@@ -44,6 +45,7 @@ public class LoginAttemptService {
         PspUser user = found.get();
         user.recordSuccessfulLogin();
         audit.record(AuditAction.LOGIN_SUCCESS, user.getId(), user.getEmail(), ipAddress);
-        return Optional.of(new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole()));
+        return Optional.of(new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(),
+                user.isMustChangePassword()));
     }
 }

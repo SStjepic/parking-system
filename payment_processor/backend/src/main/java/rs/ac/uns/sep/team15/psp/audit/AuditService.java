@@ -18,6 +18,13 @@ public class AuditService {
 
     @Transactional
     public void record(AuditAction action, UUID actorUserId, String actorEmail, String ipAddress) {
-        events.save(new PspAuditEvent(action, actorUserId, actorEmail, ipAddress, Instant.now(clock)));
+        record(action, actorUserId, actorEmail, ipAddress, null);
+    }
+
+    @Transactional
+    public void record(AuditAction action, UUID actorUserId, String actorEmail,
+                       String ipAddress, UUID resourceId) {
+        events.save(new PspAuditEvent(action, actorUserId, actorEmail,
+                ipAddress, resourceId, Instant.now(clock)));
     }
 }

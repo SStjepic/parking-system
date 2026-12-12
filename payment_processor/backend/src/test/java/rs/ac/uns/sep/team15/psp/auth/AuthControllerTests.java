@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -21,6 +22,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import rs.ac.uns.sep.team15.psp.audit.AuditAction;
 import rs.ac.uns.sep.team15.psp.audit.PspAuditEvent;
 import rs.ac.uns.sep.team15.psp.audit.PspAuditEventRepository;
+import rs.ac.uns.sep.team15.psp.email.MerchantEmailRepository;
+import rs.ac.uns.sep.team15.psp.merchant.Merchant;
+import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
 import rs.ac.uns.sep.team15.psp.support.MutableClock;
 import rs.ac.uns.sep.team15.psp.support.TestClockConfig;
 import rs.ac.uns.sep.team15.psp.user.PspRole;
@@ -39,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestClockConfig.class)
+@TestPropertySource(properties = "spring.datasource.url=jdbc:h2:mem:psp_auth;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1")
 class AuthControllerTests {
 
     private static final String PASSWORD = "StrongPassword1234";
@@ -57,11 +62,21 @@ class AuthControllerTests {
     private PspAuditEventRepository auditEvents;
 
     @Autowired
+    private MerchantRepository merchants;
+
+    @Autowired
+    private MerchantEmailRepository merchantEmails;
+
+    @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void resetDatabaseAndClock() {
+        merchantEmails.deleteAll();
         auditEvents.deleteAll();
+        users.deleteAll(users.findAll().stream()
+                .filter(user -> user.getRole() == PspRole.MERCHANT).toList());
+        merchants.deleteAll();
         users.deleteAll();
         clock.set(NOW);
     }
@@ -83,7 +98,7 @@ class AuthControllerTests {
     }
 
     @Test
-    void loginWithEmailAndPasswordThenMeReturnsSessionUser() throws Exception {
+    void loggedInSuperAdminCanAccessAdminEndpoint() throws Exception {
         String email = createUser();
         MockHttpSession session = new MockHttpSession();
         String previousSessionId = session.getId();
@@ -107,6 +122,139 @@ class AuthControllerTests {
         mvc.perform(get("/api/auth/me").session(authenticatedSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email));
+
+        mvc.perform(post("/api/admin/merchants").session(authenticatedSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Parking System"))
+                .andExpect(jsonPath("$.contactEmail").value("ops@parking.example"));
+        assertThat(events(email)).extracting(PspAuditEvent::getAction)
+                .contains(AuditAction.MERCHANT_CREATED);
+    }
+
+    @Test
+    void loggedInMerchantCannotAccessAdminEndpoint() throws Exception {
+        String adminEmail = createUser();
+        PspUser admin = users.findByEmail(adminEmail).orElseThrow();
+        String email = "merchant@example.com";
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
+                merchant.getId(), NOW, NOW.plus(Duration.ofHours(72))));
+        MockHttpSession session = loggedIn(email);
+
+        mvc.perform(post("/api/admin/merchants").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(events(email)).extracting(PspAuditEvent::getAction)
+                .doesNotContain(AuditAction.MERCHANT_CREATED);
+    }
+
+    @Test
+    void merchantMustChangeTemporaryPasswordBeforeAccessingOtherEndpoints() throws Exception {
+        String email = createMerchantUser("merchant@example.com", NOW.plus(Duration.ofHours(72)));
+        MvcResult result = login(email, PASSWORD, new MockHttpSession())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(true))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(true));
+        mvc.perform(get("/api/private-resource").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void merchantCanChangeTemporaryPasswordAndContinueWithUpdatedSession() throws Exception {
+        String email = createMerchantUser("merchant@example.com", NOW.plus(Duration.ofHours(72)));
+        MockHttpSession session = loggedIn(email);
+
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"NewPassword5678\"}"
+                                .formatted(PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+
+        PspUser updated = users.findByEmail(email).orElseThrow();
+        assertThat(updated.isMustChangePassword()).isFalse();
+        assertThat(updated.getTempPasswordExpiresAt()).isNull();
+        assertThat(updated.getPasswordChangedAt()).isEqualTo(NOW);
+        assertThat(passwordEncoder.matches("NewPassword5678", updated.getPasswordHash())).isTrue();
+        assertThat(events(email)).extracting(PspAuditEvent::getAction)
+                .contains(AuditAction.PASSWORD_CHANGED);
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+        mvc.perform(get("/api/private-resource").session(session))
+                .andExpect(status().isNotFound());
+
+        login(email, PASSWORD, new MockHttpSession()).andExpect(status().isUnauthorized());
+        login(email, "NewPassword5678", new MockHttpSession())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+    }
+
+    @Test
+    void passwordChangeRejectsWrongCurrentPasswordAndWeakNewPassword() throws Exception {
+        String email = createMerchantUser("merchant@example.com", NOW.plus(Duration.ofHours(72)));
+        MockHttpSession session = loggedIn(email);
+
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"WrongPassword1234\",\"newPassword\":\"NewPassword5678\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"weak\"}"
+                                .formatted(PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}"
+                                .formatted(PASSWORD, PASSWORD)))
+                .andExpect(status().isBadRequest());
+
+        PspUser unchanged = users.findByEmail(email).orElseThrow();
+        assertThat(unchanged.isMustChangePassword()).isTrue();
+        assertThat(passwordEncoder.matches(PASSWORD, unchanged.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    void expiredTemporaryPasswordCannotCreateASession() throws Exception {
+        String email = createMerchantUser("merchant@example.com", NOW);
+
+        login(email, PASSWORD, new MockHttpSession()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void temporaryPasswordChangeIsRejectedAfterTheSessionPasswordExpires() throws Exception {
+        String email = createMerchantUser("merchant@example.com", NOW.plusSeconds(60));
+        MockHttpSession session = loggedIn(email);
+        clock.advance(Duration.ofSeconds(60));
+
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"NewPassword5678\"}"
+                                .formatted(PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        assertThat(users.findByEmail(email).orElseThrow().isMustChangePassword()).isTrue();
+    }
+
+    @Test
+    void superAdminCannotUseMerchantTemporaryPasswordEndpoint() throws Exception {
+        String email = createUser();
+        MockHttpSession session = loggedIn(email);
+
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"NewPassword5678\"}"
+                                .formatted(PASSWORD)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -175,8 +323,21 @@ class AuthControllerTests {
     }
 
     private String createUser() {
+        return createUser(PspRole.SUPER_ADMIN);
+    }
+
+    private String createUser(PspRole role) {
         String email = "user-" + UUID.randomUUID() + "@example.rs";
-        users.saveAndFlush(new PspUser(email, passwordEncoder.encode(PASSWORD), PspRole.SUPER_ADMIN, clock.instant()));
+        users.saveAndFlush(new PspUser(email, passwordEncoder.encode(PASSWORD), role, clock.instant()));
+        return email;
+    }
+
+    private String createMerchantUser(String email, Instant tempPasswordExpiresAt) {
+        String adminEmail = createUser();
+        PspUser admin = users.findByEmail(adminEmail).orElseThrow();
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
+                merchant.getId(), NOW, tempPasswordExpiresAt));
         return email;
     }
 
