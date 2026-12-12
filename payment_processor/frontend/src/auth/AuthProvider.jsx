@@ -29,7 +29,19 @@ export function AuthProvider({ children }) {
       setUser(null);
     }
 
-    return { user, loading, login, logout };
+    async function changePassword(currentPassword, newPassword) {
+      const updatedUser = await api("/auth/password", {
+        method: "POST",
+        body: { currentPassword, newPassword },
+      });
+      setUser((currentUser) => ({
+        ...currentUser,
+        ...(updatedUser ?? {}),
+        mustChangePassword: false,
+      }));
+    }
+
+    return { user, loading, login, logout, changePassword };
   }, [user, loading]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
