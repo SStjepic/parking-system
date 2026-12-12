@@ -106,3 +106,4 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank employee web portal](features/bank-employee-web.md) (student 2)
 - [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)
 - [Bank public currency conversion](features/bank-public-currency-conversion.md) (student 2)
+- [PSP merchant onboarding](features/psp-merchant-onboarding.md) (student 1)

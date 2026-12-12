@@ -42,6 +42,11 @@ Until this contract exists, the parking system implements against the assumption
 ## MFA
 
 - Account recovery when a user loses their authenticator device.
+- PSP login currently has no TOTP, although [ADR 0014](decisions/0014-pci-dss-scope-per-system.md) puts MFA in scope for the PSP portal. Affects: student 1 and the team.
+
+## PSP merchant onboarding
+
+- The merchant overview still needs a contract for merchant profile and transaction history. Affects: student 1.
 
 ## Other
 

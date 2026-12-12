@@ -117,7 +117,9 @@ Docs are part of the change and are reviewed with the code. See `docs/README.md`
 
 ## Commands
 
-Everything runs through Docker Compose (`docker-compose.yaml`), so a host JDK or Node is not required. Run commands from the repo root. Every command below has been verified to work. Service names follow the pattern `<system>-{db,db-access,backend,frontend}`, where system is `bank`, `parking` or `payment-processor`.
+Everything runs through Docker Compose (`docker-compose.yaml`), so a host JDK or Node is not required. Run commands from the repo root. Service names follow the pattern `<system>-{db,db-access,backend,frontend}`, where system is `bank`, `parking` or `payment-processor`.
+
+Starting the PSP backend requires `PSP_OUTBOX_KEY`, a stable Base64-encoded random 32-byte key used to encrypt temporary invitation passwords. Generate it once with `openssl rand -base64 32`, store it in the local environment or a secret manager, and never commit it. PSP invitation email uses Gmail SMTP at `smtp.gmail.com:587` with STARTTLS; set `PSP_SMTP_USERNAME` and `PSP_SMTP_PASSWORD` in a local `.env` file (see `.env.example`). Use a Google App Password, never the account password, and never commit it.
 
 ### Stack
 
@@ -165,6 +167,8 @@ docker compose exec bank-frontend npm run lint
 docker compose exec bank-frontend npm run build
 docker compose exec parking-frontend npm run lint       # frontend container must be running
 docker compose exec parking-frontend npm run build
+docker compose exec payment-processor-frontend npm run lint
+docker compose exec payment-processor-frontend npm run build
 docker compose restart parking-frontend
 ```
 

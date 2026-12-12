@@ -10,6 +10,15 @@ by the development images.
 | `parking` | `parking-db`, `parking-backend`, `parking-frontend` (+ DB forwarder) | 8082 | 5172 | 5432 | parking_system |
 | `payment-processor` | `payment-processor-db`, `payment-processor-backend`, `payment-processor-frontend` (+ DB forwarder) | 8083 | 5173 | 5433 | payment_processor |
 
+Before starting the PSP profile (or `all`), set `PSP_OUTBOX_KEY` to a stable
+Base64-encoded random 32-byte key (generate once with `openssl rand -base64 32`).
+It encrypts temporary merchant invitation passwords in the database; preserve
+the same value across restarts and never commit it. PSP invitation email uses
+Gmail SMTP (`smtp.gmail.com:587`) with STARTTLS. Copy `.env.example` to `.env`,
+then set `PSP_SMTP_USERNAME` to the sending Gmail address and
+`PSP_SMTP_PASSWORD` to its Google App Password. Never commit `.env` or share the
+App Password. The sender address defaults to `PSP_SMTP_USERNAME`.
+
 Start everything, building images and waiting for health checks:
 
 ```sh
@@ -93,6 +102,10 @@ Networks follow the separate data ownership in
 - Each `*-web` network connects only that system's frontend and backend.
   Frontends can download npm dependencies and cannot resolve databases or peer
   systems through Docker DNS.
+- The PSP backend uses `public-api` for outbound Gmail SMTP; mail delivery is
+  asynchronous and retries through the merchant-email outbox if Gmail is
+  unavailable. SMTP is excluded from `/actuator/health` so an external mail
+  outage does not make the backend unhealthy.
 - `public-api` connects only the three backends and allows outbound internet
   access, simulating API communication between independently deployed systems.
   Internal API addresses are `http://bank-backend:8081`,
