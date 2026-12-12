@@ -1,0 +1,19 @@
+package rs.ac.uns.sep.team15.psp.user;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+import jakarta.persistence.LockModeType;
+
+public interface PspUserRepository extends JpaRepository<PspUser, UUID> {
+
+    Optional<PspUser> findByEmail(String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select user from PspUser user where user.email = :email")
+    Optional<PspUser> findForUpdateByEmail(String email);
+}
