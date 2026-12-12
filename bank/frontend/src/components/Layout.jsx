@@ -16,7 +16,7 @@ export default function Layout({
               ? "Portal zaposlenih"
               : customer
                 ? "Portal klijenata"
-                : "Plaćanje karticom"}
+                : "Plaćanje"}
           </span>
         </div>
       </header>

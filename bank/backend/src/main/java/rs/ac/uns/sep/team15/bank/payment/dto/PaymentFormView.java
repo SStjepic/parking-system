@@ -9,5 +9,6 @@ public record PaymentFormView(
         String amountRsd,
         String exchangeRate,
         String expiresAt,
-        List<String> acceptedBrands) {
+        List<String> acceptedBrands,
+        String method) {
 }

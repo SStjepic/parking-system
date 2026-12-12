@@ -12,7 +12,7 @@ This is the team project for the FTN course "Sistemi elektronskog plaćanja" (te
 | Parking (merchant) | `parking_system/` | `rs.ac.uns.sep.team15.parkingsystem` | 8082 | 5172 | 5432 | `parking` |
 | Payment Service Provider | `payment_processor/` | `rs.ac.uns.sep.team15.psp` | 8083 | 5173 | 5433 | `payment-processor` |
 
-Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyway, PostgreSQL, Lombok) and a `frontend/` (React 19, Vite 8, Tailwind 4, ESLint, plain JSX). The bank's customer mobile app (React Native, see ADR 0007) and the PSP payment-method plugin services do not exist yet.
+Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyway, PostgreSQL, Lombok) and a `frontend/` (React 19, Vite 8, Tailwind 4, ESLint, plain JSX). The bank's customer mobile app is a standalone Expo Go / TypeScript scaffold in `bank/mobile` using the Bank customer API and IPS payments (ADRs 0007 and 0025). PSP payment-method plugin services do not exist yet.
 
 **Read `docs/README.md` before starting a feature.** It indexes the specification, diagrams, decisions (ADRs), API contracts, feature docs, the PCI DSS mapping and open questions, and says who owns what.
 
@@ -168,7 +168,24 @@ docker compose exec parking-frontend npm run build
 docker compose restart parking-frontend
 ```
 
-### Database
+### Bank mobile (outside Docker)
+
+Use Node 24 and Expo Go for SDK 58. From `bank/mobile`:
+
+```sh
+npm ci
+npm start                 # Expo Go, port 8084 (bank backend uses 8081)
+npm run android           # Android development target
+npm run ios               # iOS development target
+npm test                  # pure service tests, no network
+npm run lint
+npm run typecheck         # start Expo once to generate route types
+npm run build             # iOS + Android JS/assets export, not APK/IPA
+```
+
+The app supports only iOS and Android and uses real customer/IPS services configured through API/web URLs; see `docs/features/bank-mobile.md`. Keep credentials/tokens out of route params and logs. Tokens use SecureStore on both platforms. Do not cite mock MFA as an implemented PCI control. No DI framework or global-state dependency is needed.
+
+### Database commands
 
 ```sh
 docker compose exec parking-db psql -U postgres -d parking_system      # DBs: bank | parking_system | payment_processor

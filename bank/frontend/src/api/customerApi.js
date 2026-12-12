@@ -44,7 +44,7 @@ async function readJson(response) {
   }
 }
 
-async function request(path, { body, token, signal } = {}) {
+async function request(path, { method = "POST", body, token, signal } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const onAbort = () => controller.abort();
@@ -64,7 +64,7 @@ async function request(path, { body, token, signal } = {}) {
   let response;
   try {
     response = await globalThis.fetch(path, {
-      method: "POST",
+      method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "omit",
@@ -123,4 +123,29 @@ export async function verifyCustomerMfa(token, code) {
   return requireTokenResponse(
     await withToken("/api/customer/auth/mfa/verify", token, { code }),
   );
+}
+
+export async function fetchCustomerProfile(token, { signal } = {}) {
+  const data = await request("/api/customer/me", { method: "GET", token, signal });
+  if (!isRecord(data) || typeof data.fullName !== "string" || !data.fullName.trim()
+      || typeof data.email !== "string") {
+    throw new CustomerApiError(200, { message: "Podaci klijenta nisu ispravni. Pokušajte ponovo." });
+  }
+  return data;
+}
+
+function isMoney(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    || typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value);
+}
+
+export async function fetchCustomerAccounts(token, { signal } = {}) {
+  const data = await request("/api/customer/accounts", { method: "GET", token, signal });
+  if (!Array.isArray(data) || !data.every((account) => isRecord(account)
+      && typeof account.id === "string" && typeof account.accountNumber === "string"
+      && typeof account.currency === "string" && /^[A-Z]{3}$/.test(account.currency)
+      && isMoney(account.balance) && isMoney(account.availableBalance))) {
+    throw new CustomerApiError(200, { message: "Podaci računa nisu ispravni. Pokušajte ponovo." });
+  }
+  return data;
 }

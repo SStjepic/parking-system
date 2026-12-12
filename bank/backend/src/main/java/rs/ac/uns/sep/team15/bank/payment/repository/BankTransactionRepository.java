@@ -1,5 +1,6 @@
 package rs.ac.uns.sep.team15.bank.payment.repository;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -7,6 +8,7 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,14 @@ import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
 import rs.ac.uns.sep.team15.bank.payment.model.FailureReason;
 
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, UUID> {
+
+    Optional<BankTransaction> findByIpsReference(String reference);
+
+    Optional<BankTransaction> findByIpsCustomerIdAndIpsRequestId(UUID customerId, String requestId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from BankTransaction t where t.paymentId = :paymentId")
+    Optional<BankTransaction> lockByPaymentId(@Param("paymentId") String paymentId);
 
     Optional<BankTransaction> findByPaymentId(String paymentId);
 

@@ -71,6 +71,18 @@ public class BankTransaction {
     @Column(name = "payment_id", nullable = false, unique = true, length = 64)
     private String paymentId;
 
+    @Column(name = "ips_reference", unique = true, length = 22)
+    private String ipsReference;
+
+    @Column(name = "ips_payload", length = 1024)
+    private String ipsPayload;
+
+    @Column(name = "ips_customer_id")
+    private UUID ipsCustomerId;
+
+    @Column(name = "ips_request_id", length = 100)
+    private String ipsRequestId;
+
     @Column(name = "payment_url", nullable = false, length = 512)
     private String paymentUrl;
 

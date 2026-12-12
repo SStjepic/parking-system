@@ -1,0 +1,121 @@
+{
+  "app": {
+    "name": "Bank",
+    "cameraPermission": "Allow camera access to scan payment QR codes."
+  },
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "home": "Back to home",
+    "cancel": "Cancel"
+  },
+  "navigation": {
+    "mfaVerify": "Verify sign-in",
+    "scan": "Scan QR code",
+    "confirmPayment": "Confirm payment",
+    "paymentResult": "Payment result"
+  },
+  "signIn": {
+    "title": "Welcome back.",
+    "subtitle": "Sign in to your account.",
+    "email": "Email",
+    "emailPlaceholder": "name@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "submit": "Sign in"
+  },
+  "mfa": {
+    "verifyTitle": "Verify your identity.",
+    "verifySubtitle": "Enter the code from your authenticator app.",
+    "code": "Authentication code",
+    "codePlaceholder": "000000",
+    "confirmSignIn": "Verify and sign in",
+    "back": "Back to sign-in"
+  },
+  "home": {
+    "greeting": "Hello, {name}.",
+    "subtitle": "Your next payment starts with a scan.",
+    "account": "PAYMENT ACCOUNT",
+    "balance": "Balance",
+    "available": "Available",
+    "scan": "Scan QR code",
+    "signOut": "Sign out"
+  },
+  "scan": {
+    "title": "Scan a QR code.",
+    "subtitle": "Position the code inside the frame. You can review the details before paying.",
+    "checkingPermission": "Checking camera permission…",
+    "permissionTitle": "Camera access required",
+    "permissionDescription": "The camera is used to read payment QR codes.",
+    "allowCamera": "Allow camera access",
+    "openSettings": "Open settings",
+    "scanned": "QR code scanned",
+    "checkingPayment": "Checking payment details…",
+    "scanAgain": "Scan again"
+  },
+  "payment": {
+    "confirmTitle": "Review your payment.",
+    "confirmSubtitle": "The payment starts only after you confirm.",
+    "confirm": "Confirm payment",
+    "retryConfirmation": "Check original request",
+    "uncertainInstruction": "The original request will be reused. Wait for a confirmed outcome before starting another payment.",
+    "amount": "PAYMENT AMOUNT",
+    "recipient": "Recipient",
+    "recipientAccount": "Recipient account",
+    "purpose": "Purpose",
+    "reference": "Reference",
+    "payerAccount": "From account",
+    "successTitle": "Payment confirmed.",
+    "failedTitle": "Payment declined.",
+    "pendingTitle": "Checking your payment.",
+    "loadingStatus": "Loading payment status…",
+    "transaction": "Transaction",
+    "checkStatus": "Check status",
+    "pendingMessage": "The final payment status has not been confirmed yet.",
+    "failedMessage": "There are insufficient funds in the account.",
+    "declinedMessage": "The payment was not completed or its reservation was released.",
+    "successMessage": "Your payment has been recorded successfully.",
+    "confirmedMessage": "The status check confirmed your payment."
+  },
+  "errors": {
+    "unexpected": "Something went wrong. Please try again.",
+    "invalidResponse": "The bank returned an invalid response. Please try again.",
+    "bankUnavailable": "Unable to reach the bank. Check your network connection and try again.",
+    "forbidden": "You do not have access to this bank account.",
+    "missingCredentials": "Enter your email and password.",
+    "invalidCredentials": "Incorrect email or password.",
+    "invalidCodeFormat": "Enter a six-digit code.",
+    "invalidCode": "Incorrect code. Please try again.",
+    "tooManyAttempts": "Too many attempts. Please sign in again.",
+    "challengeExpired": "The sign-in request has expired. Please start again.",
+    "invalidMfaStep": "Complete the required authentication step.",
+    "restartSignIn": "Please sign in again.",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "sessionLoad": "Unable to load your session. Please try again.",
+    "sessionClear": "Unable to remove the previous session. Please try again.",
+    "expiredSessionClear": "Your session has expired, but its saved token could not be removed.",
+    "signOutClear": "You have signed out, but the saved token could not be removed. Please try again.",
+    "cameraPermission": "Unable to check camera permission.",
+    "cameraSettings": "Unable to open the camera or settings. Please try again.",
+    "cameraUnavailable": "The camera is unavailable. Go back and try again.",
+    "invalidQr": "This payment QR code is invalid or unsupported.",
+    "invalidRequest": "The payment request identifier is missing or invalid.",
+    "requestConflict": "This request has already been used for a different payment.",
+    "paymentNotFound": "Payment not found.",
+    "paymentExpired": "This payment has expired. Please scan the code again.",
+    "missingPayment": "No payment details are available. Select or scan a payment again.",
+    "configuration": "Set EXPO_PUBLIC_BANK_API_URL and EXPO_PUBLIC_BANK_WEB_URL to the bank addresses, then restart the app.",
+    "completeSetup": "Complete your first sign-in in the bank customer portal.",
+    "openPortal": "Unable to open the customer portal. Please try again.",
+    "noAccount": "No RSD payment account is available."
+  },
+  "session": {
+    "checking": "Checking your session…"
+  },
+  "setup": {
+    "title": "Complete your bank setup.",
+    "instruction": "Open the bank customer portal to change your temporary password and set up your authenticator. Then return here and sign in again.",
+    "openPortal": "Open customer portal",
+    "back": "Return to sign-in"
+  }
+}

@@ -112,6 +112,17 @@ export async function fetchPaymentForm(paymentId, { signal } = {}) {
   return data;
 }
 
+export function qrImageUrl(paymentId) {
+  return pathFor(paymentId, '/qr.png');
+}
+
+export async function fetchQrStatus(paymentId, { signal } = {}) {
+  const data = await request(pathFor(paymentId, '/qr/status'), { method: 'GET', signal });
+  if (!isObject(data) || !['CREATED', 'RESERVED', 'FAILED', 'EXPIRED', 'REVERSED'].includes(data.status)
+      || typeof data.redirectUrl !== 'string') throw new ApiError('server');
+  return data;
+}
+
 // POST /api/bank/pay/{paymentId}/card: the one allowed attempt.
 export async function submitCardPayment(paymentId, card, { signal } = {}) {
   const body = {

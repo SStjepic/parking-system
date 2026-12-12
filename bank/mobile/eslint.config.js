@@ -1,0 +1,8 @@
+const { defineConfig } = require('eslint/config');
+const expoConfig = require('eslint-config-expo/flat');
+
+module.exports = defineConfig([
+  expoConfig,
+  { ignores: ['dist/**', '.test-build/**', '.expo/**'] },
+  { files: ['tests/**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
+]);
