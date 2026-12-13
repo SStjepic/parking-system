@@ -102,7 +102,8 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; authentication page at `/customer`, customer data UI out of scope)
 - [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
-- Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
+- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
+- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
 
 ### Features
 
@@ -116,18 +117,3 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)
 - [Bank public currency conversion](features/bank-public-currency-conversion.md) (student 2)
 - [PSP merchant onboarding](features/psp-merchant-onboarding.md) (student 1)
-- [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
-- [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
-- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
-
-### API contracts
-
-- [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
-- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
-- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
-- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
-
-### Features
-
-- [Parking sessions](features/parking-sessions.md) (student 3)
-- [Bank card payments](features/bank-card-payment.md) (student 2)
