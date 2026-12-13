@@ -1,0 +1,121 @@
+{
+  "app": {
+    "name": "Banka",
+    "cameraPermission": "Dozvolite pristup kameri za skeniranje QR kodova za plaćanje."
+  },
+  "common": {
+    "loading": "Učitavanje…",
+    "retry": "Pokušaj ponovo",
+    "home": "Nazad na početnu",
+    "cancel": "Otkaži"
+  },
+  "navigation": {
+    "mfaVerify": "Potvrda prijave",
+    "scan": "Skeniranje QR koda",
+    "confirmPayment": "Potvrda plaćanja",
+    "paymentResult": "Rezultat plaćanja"
+  },
+  "signIn": {
+    "title": "Prijava klijenta",
+    "subtitle": "Prijavite se na svoj račun.",
+    "email": "Email adresa",
+    "emailPlaceholder": "ime@primer.com",
+    "password": "Lozinka",
+    "passwordPlaceholder": "Unesite lozinku",
+    "submit": "Prijavi se"
+  },
+  "mfa": {
+    "verifyTitle": "Potvrdite svoj identitet",
+    "verifySubtitle": "Unesite kod iz aplikacije za autentifikaciju.",
+    "code": "Kod za autentifikaciju",
+    "codePlaceholder": "000000",
+    "confirmSignIn": "Potvrdi prijavu",
+    "back": "Nazad na prijavu"
+  },
+  "home": {
+    "greeting": "Zdravo, {name}.",
+    "subtitle": "Skenirajte QR kod da biste započeli plaćanje.",
+    "account": "RAČUN ZA PLAĆANJE",
+    "balance": "Stanje",
+    "available": "Raspoloživo stanje",
+    "scan": "Skeniraj QR kod",
+    "signOut": "Odjavi se"
+  },
+  "scan": {
+    "title": "Skenirajte QR kod",
+    "subtitle": "Postavite kod unutar okvira. Pre plaćanja možete pregledati podatke.",
+    "checkingPermission": "Provera dozvole za kameru…",
+    "permissionTitle": "Potreban je pristup kameri",
+    "permissionDescription": "Kamera se koristi za čitanje QR kodova za plaćanje.",
+    "allowCamera": "Dozvoli pristup kameri",
+    "openSettings": "Otvori podešavanja",
+    "scanned": "QR kod je skeniran",
+    "checkingPayment": "Provera podataka o plaćanju…",
+    "scanAgain": "Skeniraj ponovo"
+  },
+  "payment": {
+    "confirmTitle": "Pregled plaćanja",
+    "confirmSubtitle": "Plaćanje počinje tek kada ga potvrdite.",
+    "confirm": "Potvrdi plaćanje",
+    "retryConfirmation": "Proveri prvobitni zahtev",
+    "uncertainInstruction": "Proverava se prvobitni zahtev. Sačekajte potvrđen ishod pre pokretanja novog plaćanja.",
+    "amount": "IZNOS ZA PLAĆANJE",
+    "recipient": "Primalac",
+    "recipientAccount": "Račun primaoca",
+    "purpose": "Svrha plaćanja",
+    "reference": "Model i poziv na broj",
+    "payerAccount": "Sa računa",
+    "successTitle": "Plaćanje je uspešno",
+    "failedTitle": "Plaćanje nije izvršeno",
+    "pendingTitle": "Provera plaćanja",
+    "loadingStatus": "Učitavanje statusa plaćanja…",
+    "transaction": "Transakcija",
+    "checkStatus": "Proveri status",
+    "pendingMessage": "Konačan status plaćanja još nije potvrđen.",
+    "failedMessage": "Na računu nema dovoljno sredstava.",
+    "declinedMessage": "Plaćanje nije završeno ili je rezervacija sredstava poništena.",
+    "successMessage": "Vaše plaćanje je uspešno evidentirano.",
+    "confirmedMessage": "Provera statusa je potvrdila vaše plaćanje."
+  },
+  "errors": {
+    "unexpected": "Došlo je do greške. Pokušajte ponovo.",
+    "invalidResponse": "Banka je vratila neispravan odgovor. Pokušajte ponovo.",
+    "bankUnavailable": "Povezivanje sa bankom nije uspelo. Proverite mrežnu vezu i pokušajte ponovo.",
+    "forbidden": "Nemate pristup ovom bankarskom računu.",
+    "missingCredentials": "Unesite email adresu i lozinku.",
+    "invalidCredentials": "Email adresa ili lozinka nisu ispravni.",
+    "invalidCodeFormat": "Unesite šestocifreni kod.",
+    "invalidCode": "Kod nije ispravan. Pokušajte ponovo.",
+    "tooManyAttempts": "Previše neuspešnih pokušaja. Prijavite se ponovo.",
+    "challengeExpired": "Zahtev za prijavu je istekao. Započnite prijavu ponovo.",
+    "invalidMfaStep": "Završite obavezni korak autentifikacije.",
+    "restartSignIn": "Prijavite se ponovo.",
+    "sessionExpired": "Vaša sesija je istekla. Prijavite se ponovo.",
+    "sessionLoad": "Učitavanje sesije nije uspelo. Pokušajte ponovo.",
+    "sessionClear": "Brisanje prethodne sesije nije uspelo. Pokušajte ponovo.",
+    "expiredSessionClear": "Sesija je istekla, ali sačuvani token nije mogao da se obriše.",
+    "signOutClear": "Odjavljeni ste, ali brisanje sačuvanog tokena nije uspelo. Pokušajte ponovo.",
+    "cameraPermission": "Provera dozvole za kameru nije uspela.",
+    "cameraSettings": "Otvaranje kamere ili podešavanja nije uspelo. Pokušajte ponovo.",
+    "cameraUnavailable": "Kamera nije dostupna. Vratite se i pokušajte ponovo.",
+    "invalidQr": "QR kod za plaćanje je neispravan ili nije podržan.",
+    "invalidRequest": "Zahtev za plaćanje je neispravan ili nepotpun.",
+    "requestConflict": "Ovaj zahtev je već iskorišćen za drugo plaćanje.",
+    "paymentNotFound": "Plaćanje nije pronađeno.",
+    "paymentExpired": "Plaćanje je isteklo. Ponovo skenirajte kod.",
+    "missingPayment": "Podaci o plaćanju nisu dostupni. Izaberite ili skenirajte plaćanje ponovo.",
+    "configuration": "Podesite adrese banke u EXPO_PUBLIC_BANK_API_URL i EXPO_PUBLIC_BANK_WEB_URL, pa ponovo pokrenite aplikaciju.",
+    "completeSetup": "Završite prvi pristup na portalu klijenata banke.",
+    "openPortal": "Otvaranje portala klijenata nije uspelo. Pokušajte ponovo.",
+    "noAccount": "Račun za plaćanje u RSD nije dostupan."
+  },
+  "session": {
+    "checking": "Provera sesije…"
+  },
+  "setup": {
+    "title": "Završite podešavanje naloga",
+    "instruction": "Otvorite portal klijenata banke da biste promenili privremenu lozinku i podesili aplikaciju za autentifikaciju. Zatim se vratite i prijavite ovde.",
+    "openPortal": "Otvori portal klijenata",
+    "back": "Nazad na prijavu"
+  }
+}

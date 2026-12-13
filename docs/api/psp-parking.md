@@ -4,7 +4,7 @@
 - **Consumer(s):** PSP
 - **Status:** Draft. Parking is implemented against it; the PSP owner must agree before it becomes `Agreed`.
 - **Owners:** Parking: student 3; PSP: student 1 (confirm)
-- **Decisions:** [ADR 0016](../decisions/0016-parking-psp-authentication.md) (signing), [ADR 0005](../decisions/0005-status-notifications-outbox.md) (outbox), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
+- **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (signing), [ADR 0005](../decisions/0005-status-notifications-outbox.md) (outbox), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 
 ## Flow
 
@@ -18,7 +18,7 @@ Conventions (JSON, times, money, errors, changes) and the transaction statuses a
 
 PSP:
 
-1. Issue the client's webhook secret, show it once, and let the client regenerate it. Store it only encrypted at rest ([ADR 0016](../decisions/0016-parking-psp-authentication.md)).
+1. Issue the client's webhook secret, show it once, and let the client regenerate it. Store it only encrypted at rest ([ADR 0027](../decisions/0027-parking-psp-authentication.md)).
 2. Store the client's `webhookUrl`, `successUrl`, `failedUrl` and `errorUrl` in its client configuration. Never take them from a request.
 3. Notify the client of every final payment status by a signed webhook, delivered at least once from an outbox, with retries, isolated per client.
 4. Send the buyer's browser to the return URL for the outcome, with `merchantOrderId` appended.
@@ -109,7 +109,7 @@ Parking answers within 5 seconds. Processing is one short DB transaction with no
 - **After `SUCCESS`:** no further `PAYMENT` event is sent for that transaction.
 - **Money after a failure:** funds may be confirmed after the PSP already reported `FAILED`, `ERROR` or `EXPIRED`, e.g. through a late bank callback. The PSP then records the money and sends a `SUCCESS` event with a new `eventId`. It never hides received money, and parking refunds the payment ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md): `REFUND_PENDING`).
 - **Parking's mapping** (per ADR 0010): `SUCCESS` → order `PAID`, which activates the session, or goes to `REFUND_PENDING` if activation is impossible. `FAILED`, `ERROR` and `EXPIRED` → order `FAILED`.
-- **Mismatches** ([ADR 0017](../decisions/0017-parking-payment-confirmation.md)): "recorded" means parking stores the event, and a mismatched `SUCCESS` for an open order sends the order to `REFUND_PENDING`, since money may have moved. A mismatched failure event changes nothing. Both raise an alarm (ERROR log).
+- **Mismatches** ([ADR 0028](../decisions/0028-parking-payment-confirmation.md)): "recorded" means parking stores the event, and a mismatched `SUCCESS` for an open order sends the order to `REFUND_PENDING`, since money may have moved. A mismatched failure event changes nothing. Both raise an alarm (ERROR log).
 
 ## Browser redirect
 

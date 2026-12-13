@@ -37,6 +37,7 @@ import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
 import rs.ac.uns.sep.team15.bank.foreign.exchange.service.Conversion;
 import rs.ac.uns.sep.team15.bank.foreign.exchange.service.CurrencyConversionService;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.ips.validation.IpsPayload;
 import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentRequest;
 import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentResponse;
 import rs.ac.uns.sep.team15.bank.payment.dto.InitResult;
@@ -119,6 +120,7 @@ public class PaymentInitService {
                 .filter(customer -> customer.getCustomerType() == CustomerType.BUSINESS)
                 .orElseThrow(() -> reject(principal, "SELLER_NOT_FOUND"));
         Account payee = accounts.findByCustomerId(seller.getId()).stream()
+                .filter(account -> valid.method() != BankPaymentMethod.QR || "RSD".equals(account.getCurrency()))
                 .min(Comparator.comparing(Account::getAccountNumber))
                 .orElseThrow(() -> reject(principal, "SELLER_HAS_NO_ACCOUNT"));
 
@@ -140,6 +142,14 @@ public class PaymentInitService {
         transaction.setExpiresAt(clock.instant().plus(ttl).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         transaction.setAmountRsd(converted.amountRsd());
         transaction.setExchangeRate(converted.rate());
+
+        if (valid.method() == BankPaymentMethod.QR) {
+            StringBuilder reference = new StringBuilder("00");
+            for (int i = 0; i < 20; i++) reference.append(random.nextInt(10));
+            transaction.setIpsReference(reference.toString());
+            transaction.setIpsPayload(IpsPayload.generate(
+                    payee.getAccountNumber(), seller.getFullName(), converted.amountRsd(), reference.toString()));
+        }
 
         BankTransaction saved = transactions.saveAndFlush(transaction);
         audit.record(AuditActor.merchant(principal.merchantId()), AuditAction.PAYMENT_INITIATED,
@@ -214,6 +224,7 @@ public class PaymentInitService {
         if ("CARD".equals(value)) {
             return BankPaymentMethod.CARD;
         }
+        if ("QR".equals(value)) return BankPaymentMethod.QR;
         throw new BadRequestException("Payment method is not supported");
     }
 

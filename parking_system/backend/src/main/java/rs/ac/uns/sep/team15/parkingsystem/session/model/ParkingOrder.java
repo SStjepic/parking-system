@@ -66,7 +66,7 @@ public class ParkingOrder {
     @Column(name = "psp_transaction_id", length = 64)
     private String pspTransactionId;
 
-    /** When the PSP confirmed the money, clamped (ADR 0017). Set exactly when a {@code SUCCESS} was applied. */
+    /** When the PSP confirmed the money, clamped (ADR 0028). Set exactly when a {@code SUCCESS} was applied. */
     @Column(name = "paid_at")
     private Instant paidAt;
 

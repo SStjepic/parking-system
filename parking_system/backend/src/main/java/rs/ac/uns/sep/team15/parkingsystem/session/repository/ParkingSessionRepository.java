@@ -19,7 +19,7 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSession, 
     /** ADR 0010: a session is active only while {@code status = ACTIVE} and {@code endTime > now}. */
     boolean existsByVehicleIdAndStatusAndEndTimeAfter(UUID vehicleId, SessionStatus status, Instant now);
 
-    /** ADR 0017: another session of the vehicle held paid time in {@code [start, end)}. */
+    /** ADR 0028: another session of the vehicle held paid time in {@code [start, end)}. */
     @Query("""
             select count(s) > 0 from ParkingSession s
             where s.vehicle.id = :vehicleId

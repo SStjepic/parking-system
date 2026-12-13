@@ -17,9 +17,10 @@ services:
     environment:
       POSTGRES_DB: bank
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${BANK_POSTGRES_PASSWORD:-postgres}
     volumes:
       - bank-db-data:/var/lib/postgresql/data
+      - ./bank/backend/scripts/verify-db-hardening.sql:/opt/bank/verify-db-hardening.sql:ro
     networks:
       - bank-data
     depends_on:
@@ -31,6 +32,26 @@ services:
       timeout: 5s
       retries: 10
 
+  bank-db-roles:
+    image: postgres:17
+    profiles: [bank, all]
+    entrypoint: ["sh", "/scripts/bootstrap-db-roles.sh"]
+    environment:
+      PGHOST: bank-db
+      PGPORT: "5432"
+      PGDATABASE: bank
+      PGUSER: postgres
+      PGPASSWORD: ${BANK_POSTGRES_PASSWORD:-postgres}
+      BANK_DB_RUNTIME_PASSWORD: ${BANK_DB_RUNTIME_PASSWORD:-bank_runtime_dev}
+      BANK_DB_MIGRATOR_PASSWORD: ${BANK_DB_MIGRATOR_PASSWORD:-bank_migrator_dev}
+    volumes:
+      - ./bank/backend/scripts/bootstrap-db-roles.sh:/scripts/bootstrap-db-roles.sh:ro
+    networks:
+      - bank-data
+    depends_on:
+      bank-db:
+        condition: service_healthy
+
   bank-backend:
     build:
       context: ./bank/backend
@@ -39,11 +60,24 @@ services:
     init: true
     environment:
       DB_URL: jdbc:postgresql://bank-db:5432/bank
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
+      DB_USERNAME: bank_runtime
+      DB_PASSWORD: ${BANK_DB_RUNTIME_PASSWORD:-bank_runtime_dev}
+      FLYWAY_DB_URL: jdbc:postgresql://bank-db:5432/bank
+      FLYWAY_DB_USERNAME: bank_migrator
+      FLYWAY_DB_PASSWORD: ${BANK_DB_MIGRATOR_PASSWORD:-bank_migrator_dev}
       SERVER_PORT: 8081
       CORS_ALLOWED_ORIGINS: http://localhost:5171,http://localhost:5172,http://localhost:5173
-      SPRING_PROFILES_ACTIVE: dev
+      CRYPTO_PAN_ENCRYPTION_KEY: ${CRYPTO_PAN_ENCRYPTION_KEY:-}
+      CRYPTO_MERCHANT_KEY_ENCRYPTION_KEY: ${CRYPTO_MERCHANT_KEY_ENCRYPTION_KEY:-}
+      CRYPTO_TOTP_ENCRYPTION_KEY: ${CRYPTO_TOTP_ENCRYPTION_KEY:-}
+      CRYPTO_PAN_HASH_KEY: ${CRYPTO_PAN_HASH_KEY:-}
+      CRYPTO_CVV_KEY: ${CRYPTO_CVV_KEY:-}
+      CRYPTO_CUSTOMER_PII_ENCRYPTION_KEY: ${CRYPTO_CUSTOMER_PII_ENCRYPTION_KEY:-}
+      CRYPTO_CUSTOMER_PII_HASH_KEY: ${CRYPTO_CUSTOMER_PII_HASH_KEY:-}
+      CRYPTO_CUSTOMER_TOTP_ENCRYPTION_KEY: ${CRYPTO_CUSTOMER_TOTP_ENCRYPTION_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      CUSTOMER_JWT_SECRET: ${CUSTOMER_JWT_SECRET:-}
+      SPRING_PROFILES_ACTIVE: dev,postgresql
     ports:
       - "127.0.0.1:8081:8081"
     volumes:
@@ -56,8 +90,8 @@ services:
       - bank-web
       - public-api
     depends_on:
-      bank-db:
-        condition: service_healthy
+      bank-db-roles:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [

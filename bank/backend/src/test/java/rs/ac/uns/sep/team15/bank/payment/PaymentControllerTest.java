@@ -1,5 +1,6 @@
 package rs.ac.uns.sep.team15.bank.payment;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -35,6 +36,8 @@ import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
 import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
 import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
+import rs.ac.uns.sep.team15.bank.payment.model.BankTransaction;
+import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,6 +50,7 @@ class PaymentControllerTest {
     @Autowired MerchantRepository merchants;
     @Autowired BankCustomerRepository customers;
     @Autowired AccountRepository accounts;
+    @Autowired BankTransactionRepository transactions;
     @Autowired EncryptionService encryption;
     @Autowired AccountNumberGenerator accountNumbers;
 
@@ -60,7 +64,7 @@ class PaymentControllerTest {
         new SecureRandom().nextBytes(key);
         merchantId = "MRC-C-" + UUID.randomUUID().toString().substring(0, 12);
         createMerchant();
-        sellerTaxId = createLegalEntity();
+        sellerTaxId = createLegalEntity("Controller Test Parking");
     }
 
     private static String randomTaxId() {
@@ -90,15 +94,16 @@ class PaymentControllerTest {
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId(merchantId);
         merchant.setName("Controller Test PSP");
-        merchant.setAccount(newAccount(owner));
+        newAccount(owner);
+        merchant.setPspCustomer(owner);
         merchant.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY, merchantId,
                 Base64.getEncoder().encodeToString(key)));
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
         merchants.saveAndFlush(merchant);
     }
 
-    private String createLegalEntity() {
-        BankCustomer seller = newBusiness("Controller Test Parking");
+    private String createLegalEntity(String name) {
+        BankCustomer seller = newBusiness(name);
         newAccount(seller);
         return seller.getTaxId();
     }
@@ -137,6 +142,23 @@ class PaymentControllerTest {
 
         signedPost(body(stan, "100.00", sellerTaxId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentId").value(firstId));
+    }
+
+    @Test
+    void onePspCredentialCanInitiatePaymentsForMultipleBusinessCustomers() throws Exception {
+        String secondSellerTaxId = createLegalEntity("Second Parking Company");
+        String firstPaymentId = com.jayway.jsonpath.JsonPath.read(
+                signedPost(body(stan(), "10.00", sellerTaxId)).andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString(), "$.paymentId");
+        String secondPaymentId = com.jayway.jsonpath.JsonPath.read(
+                signedPost(body(stan(), "20.00", secondSellerTaxId)).andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString(), "$.paymentId");
+
+        BankTransaction first = transactions.findByPaymentId(firstPaymentId).orElseThrow();
+        BankTransaction second = transactions.findByPaymentId(secondPaymentId).orElseThrow();
+        assertEquals(sellerTaxId, first.getPayeeTaxId());
+        assertEquals(secondSellerTaxId, second.getPayeeTaxId());
+        assertEquals(first.getMerchant().getId(), second.getMerchant().getId());
     }
 
     @Test

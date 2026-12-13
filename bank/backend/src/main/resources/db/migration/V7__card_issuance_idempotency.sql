@@ -1,0 +1,1 @@
+ALTER TABLE card ADD COLUMN issuance_request_id UUID UNIQUE;
