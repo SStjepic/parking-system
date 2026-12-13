@@ -1,7 +1,7 @@
 # Customer → Bank: Authentication and self-service API
 
 - **Provider:** Bank
-- **Consumer(s):** Bank customer client; the authentication flow is available in the Bank web frontend at `/customer`.
+- **Consumer(s):** Bank customer client; authentication and the account overview are available in the Bank web frontend at `/customer`.
 - **Status:** Implemented
 - **Owners:** student 2
 

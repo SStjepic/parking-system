@@ -52,3 +52,5 @@ Until this contract exists, the parking system implements against the assumption
 
 - No sequence diagram exists for parking extension, including payment confirmed after the session has already expired. The spec requires this rule to be justified with a sequence diagram. Affects: student 2.
 - The editable `.drawio` source of the diagrams lives outside the repo. Commit it to `docs/diagrams/`.
+- Account, IPS and authentication now use the customer pipeline; first password change and MFA enrollment stay on `/customer`. The native app has no mock mode or enrollment QR.
+- Physical-device camera, SecureStore and reachable API/web URLs require device verification. Metro tunneling does not expose the bank API.

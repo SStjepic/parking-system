@@ -1,4 +1,5 @@
 import PaymentFlow from "../components/PaymentFlow.jsx";
+import QrPaymentFlow from "../components/QrPaymentFlow.jsx";
 import StatusMessage from "../components/StatusMessage.jsx";
 import { usePaymentForm } from "../hooks/usePaymentForm.js";
 import { messageForError, messages } from "../lib/messages.js";
@@ -21,5 +22,7 @@ export default function PaymentPage({ paymentId }) {
       />
     );
   }
-  return <PaymentFlow paymentId={paymentId} form={state.form} />;
+  return state.form.method === 'QR'
+    ? <QrPaymentFlow paymentId={paymentId} form={state.form} />
+    : <PaymentFlow paymentId={paymentId} form={state.form} />;
 }
