@@ -254,10 +254,10 @@ class PaymentInitServiceTest {
     }
 
     @Test
-    void onlyCardPaymentsAreSupportedForNow() {
-        InitPaymentRequest qr = new InitPaymentRequest(psp.getPspMerchantId(), sellerTaxId, "10.00", "RSD",
-                newStan(), "2026-11-25T09:00:00Z", "QR", "http://localhost:5173/payments/return");
-        assertThrows(BadRequestException.class, () -> service.initialize(principal, qr));
+    void unsupportedPaymentMethodsAreRejected() {
+        InitPaymentRequest unsupported = new InitPaymentRequest(psp.getPspMerchantId(), sellerTaxId, "10.00", "RSD",
+                newStan(), "2026-11-25T09:00:00Z", "PAYPAL", "http://localhost:5173/payments/return");
+        assertThrows(BadRequestException.class, () -> service.initialize(principal, unsupported));
     }
 
     @Test

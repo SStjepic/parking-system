@@ -26,6 +26,8 @@ import rs.ac.uns.sep.team15.bank.customer.model.CustomerType;
 import rs.ac.uns.sep.team15.bank.customer.validation.TaxIdValidator;
 import rs.ac.uns.sep.team15.bank.issuing.generator.AccountNumberGenerator;
 import rs.ac.uns.sep.team15.bank.issuing.service.CardIssuingService;
+import rs.ac.uns.sep.team15.bank.employee.service.PasswordHasher;
+import rs.ac.uns.sep.team15.bank.employee.service.PasswordPolicy;
 import rs.ac.uns.sep.team15.bank.merchant.model.Merchant;
 import rs.ac.uns.sep.team15.bank.merchant.repository.MerchantRepository;
 
@@ -43,6 +45,8 @@ public class DevDataSeeder implements ApplicationRunner {
     public static final String POOR = "poor@dev.local";
     public static final String EXPIRED = "expired@dev.local";
     public static final String SHARED = "shared@dev.local";
+    public static final String IPS_FUNDED = "ips-funded@dev.local";
+    public static final String IPS_LOW = "ips-low@dev.local";
 
     private record CardSpec(CardBrand brand, boolean expired) {
     }
@@ -56,12 +60,14 @@ public class DevDataSeeder implements ApplicationRunner {
     private final CardIssuingService issuing;
     private final EncryptionService encryption;
     private final Clock clock;
+    private final PasswordHasher hasher;
+    private final PasswordPolicy passwordPolicy;
     private final TransactionTemplate tx;
 
     public DevDataSeeder(SeedProperties properties, BankCustomerRepository customers,
                          AccountRepository accounts, MerchantRepository merchants, CardRepository cards,
                          AccountNumberGenerator accountNumbers, CardIssuingService issuing,
-                         EncryptionService encryption, Clock clock,
+                         EncryptionService encryption, Clock clock, PasswordHasher hasher, PasswordPolicy passwordPolicy,
                          PlatformTransactionManager transactionManager) {
         this.properties = properties;
         this.customers = customers;
@@ -72,6 +78,8 @@ public class DevDataSeeder implements ApplicationRunner {
         this.issuing = issuing;
         this.encryption = encryption;
         this.clock = clock;
+        this.hasher = hasher;
+        this.passwordPolicy = passwordPolicy;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -92,20 +100,37 @@ public class DevDataSeeder implements ApplicationRunner {
                 new CardSpec(CardBrand.VISA, false),
                 new CardSpec(CardBrand.MASTERCARD, false),
                 new CardSpec(CardBrand.DINACARD, false)));
+        if (properties.ipsTemporaryPassword() != null && !properties.ipsTemporaryPassword().isBlank()) {
+            seedIpsBuyer(IPS_FUNDED, "IPS Funded Customer", "10000.00");
+            seedIpsBuyer(IPS_LOW, "IPS Low Balance Customer", "10.00");
+        }
+    }
+
+    private void seedIpsBuyer(String email, String name, String balance) {
+        if (customers.findByEmail(email).isPresent()) return;
+        if (!passwordPolicy.isValid(properties.ipsTemporaryPassword(), email)) {
+            throw new IllegalStateException("IPS seed password must satisfy the bank password policy");
+        }
+        BankCustomer customer = new BankCustomer();
+        customer.setEmail(email);
+        customer.setFullName(name);
+        customer.setCustomerType(CustomerType.INDIVIDUAL);
+        customer.setPasswordHash(hasher.hash(properties.ipsTemporaryPassword()));
+        customers.save(customer);
+        findOrCreateAccount(customer, balance);
     }
 
     private void seedMerchant(SeedProperties.MerchantSeed seed) {
         requireValidHmacKey(seed);
         requireValidTaxId(seed.taxId(), seed.name());
-        Merchant merchant = merchants.findByPspMerchantId(seed.merchantId()).orElseGet(() -> {
-            BankCustomer customer = findOrCreateCustomer(PSP_EMAIL, seed.name(), CustomerType.BUSINESS, seed.taxId());
-            Merchant created = new Merchant();
-            created.setPspMerchantId(seed.merchantId());
-            created.setName(seed.name());
-            created.setPspCustomer(customer);
-            findOrCreateAccount(customer, "0.00");
-            return created;
-        });
+        if (merchants.findByPspMerchantId(seed.merchantId()).isPresent()) return;
+        Merchant merchant = new Merchant();
+        BankCustomer customer = findOrCreateCustomer(PSP_EMAIL, seed.name(), CustomerType.BUSINESS, seed.taxId());
+
+        merchant.setPspMerchantId(seed.merchantId());
+        merchant.setName(seed.name());
+        merchant.setPspCustomer(customer);
+        findOrCreateAccount(customer, "0.00");
         merchant.setHmacKeyCiphertext(
                 encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY, seed.merchantId(), seed.hmacKey()));
         merchant.setCallbackUrl(seed.callbackUrl());

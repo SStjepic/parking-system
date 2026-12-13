@@ -1,5 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import QRCode from "qrcode";
+import CustomerDashboard from "../components/customer/CustomerDashboard.jsx";
+import { messages } from "../lib/messages.js";
 import {
   changeCustomerPassword,
   confirmCustomerMfa,
@@ -209,7 +211,7 @@ export default function CustomerPortal() {
     }
   }
 
-  function returnToLogin() {
+  const returnToLogin = useCallback(() => {
     setCredentials(null);
     setSetupData(null);
     setQrDataUrl("");
@@ -220,7 +222,12 @@ export default function CustomerPortal() {
     setConfirmPassword("");
     setCode("");
     setError(null);
-  }
+  }, []);
+
+  const expireSession = useCallback(() => {
+    returnToLogin();
+    setError(localError(messages.customer.expired));
+  }, [returnToLogin]);
 
   if (!credentials) {
     return (
@@ -429,21 +436,11 @@ export default function CustomerPortal() {
   }
 
   return (
-    <AuthPanel
-      title="Prijava je završena"
-      description={`Uspešno si se prijavio kao ${email}.`}
-    >
-      <div className="space-y-4">
-        <div
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-          role="status"
-        >
-          Uspešna aktivacija naloga
-        </div>
-        <ActionButton type="button" className="w-full" onClick={returnToLogin}>
-          Odjavi se
-        </ActionButton>
-      </div>
-    </AuthPanel>
+    <CustomerDashboard
+      key={credentials.token}
+      credentials={credentials}
+      onLogout={returnToLogin}
+      onSessionExpired={expireSession}
+    />
   );
 }

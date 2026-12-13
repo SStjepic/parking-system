@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { ApiError } from "./apiError.js";
-import { fetchPaymentForm, submitCardPayment } from "./bankApi.js";
+import { fetchPaymentForm, submitCardPayment, fetchQrStatus, qrImageUrl } from "./bankApi.js";
 
 const originalFetch = globalThis.fetch;
 const calls = [];
@@ -255,5 +255,25 @@ describe("submitCardPayment", () => {
       submitCardPayment("abc", CARD),
       (error) => error.kind === "server",
     );
+  });
+});
+
+
+describe("QR payment", () => {
+  it("encodes the image capability and polls without submitting a payment", async () => {
+    assert.equal(qrImageUrl("a/b"), "/api/bank/pay/a%2Fb/qr.png");
+    for (const status of ["CREATED", "RESERVED", "FAILED", "EXPIRED", "REVERSED"]) {
+      stubFetch(() => json(200, { status, redirectUrl: "http://localhost:5173/return?stan=1" }));
+      assert.equal((await fetchQrStatus("qr-id")).status, status);
+      assert.equal(calls[0].url, "/api/bank/pay/qr-id/qr/status");
+      assert.equal(calls[0].init.method, "GET");
+      assert.equal(calls[0].init.body, undefined);
+    }
+  });
+  it("rejects unknown statuses and lost connections", async () => {
+    stubFetch(() => json(200, { status: "SUCCESS", redirectUrl: "http://localhost:5173" }));
+    await assert.rejects(fetchQrStatus("qr-id"), error => error.kind === "server");
+    stubFetch(() => Promise.reject(new TypeError("offline")));
+    await assert.rejects(fetchQrStatus("qr-id"), error => error.kind === "network");
   });
 });
