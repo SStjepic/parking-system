@@ -12,7 +12,7 @@ This is the team project for the FTN course "Sistemi elektronskog plaćanja" (te
 | Parking (merchant) | `parking_system/` | `rs.ac.uns.sep.team15.parkingsystem` | 8082 | 5172 | 5432 | `parking` |
 | Payment Service Provider | `payment_processor/` | `rs.ac.uns.sep.team15.psp` | 8083 | 5173 | 5433 | `payment-processor` |
 
-Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyway, PostgreSQL, Lombok) and a `frontend/` (React 19, Vite 8, Tailwind 4, ESLint, plain JSX). The bank's customer mobile app (React Native, see ADR 0007) and the PSP payment-method plugin services do not exist yet.
+Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyway, PostgreSQL, Lombok) and a `frontend/` (React 19, Vite 8, Tailwind 4, ESLint, plain JSX). The bank's customer mobile app is a standalone Expo Go / TypeScript scaffold in `bank/mobile` using the Bank customer API and IPS payments (ADRs 0007 and 0025). PSP payment-method plugin services do not exist yet.
 
 **Read `docs/README.md` before starting a feature.** It indexes the specification, diagrams, decisions (ADRs), API contracts, feature docs, the PCI DSS mapping and open questions, and says who owns what.
 
@@ -49,7 +49,7 @@ Each system has a `backend/` (Spring Boot 4.1, Java 21, Maven wrapper, JPA, Flyw
 - Backend tests run on H2 (`MODE=PostgreSQL`, `test` profile) with Flyway migrations applied. Use `@SpringBootTest` with MockMvc for endpoint behavior and plain unit tests for pure logic (price calculation, Luhn checks, signature verification, state machines).
 - Tests never call another system or a real external service (PayPal, blockchain, exchange rates). Stub the HTTP client at the boundary.
 - Tests must be deterministic. Inject a `java.time.Clock` instead of calling `Instant.now()` in logic that depends on time (expiry, tariffs, payment URL TTL).
-- Frontends have no test runner yet. Lint and build must pass. Add Vitest only once a frontend has logic worth unit testing.
+- The Bank frontend uses Node's built-in test runner (`npm test`, `node --test`); Parking and PSP frontends currently have no test runner. Run available tests, lint and build for changed frontends.
 - `ERROR ... GlobalExceptionHandler : Internal server error` lines in test output are expected. `WebSetupTests` triggers them on purpose.
 
 ### Security (this is a payment system)
@@ -160,12 +160,32 @@ Add `-q` to see only failures. Reports are in `target/surefire-reports/`. Use `b
 `src`, `public` and config files hot-reload. Restart the frontend container after changing `package-lock.json`, so it reruns `npm ci`. Add or upgrade a dependency on the host (`npm install <pkg>` in the frontend dir) so `package-lock.json` is updated, then restart.
 
 ```sh
+docker compose exec bank-frontend npm test
+docker compose exec bank-frontend npm run lint
+docker compose exec bank-frontend npm run build
 docker compose exec parking-frontend npm run lint       # frontend container must be running
 docker compose exec parking-frontend npm run build
 docker compose restart parking-frontend
 ```
 
-### Database
+### Bank mobile (outside Docker)
+
+Use Node 24 and Expo Go for SDK 58. From `bank/mobile`:
+
+```sh
+npm ci
+npm start                 # Expo Go, port 8084 (bank backend uses 8081)
+npm run android           # Android development target
+npm run ios               # iOS development target
+npm test                  # pure service tests, no network
+npm run lint
+npm run typecheck         # start Expo once to generate route types
+npm run build             # iOS + Android JS/assets export, not APK/IPA
+```
+
+The app supports only iOS and Android and uses real customer/IPS services configured through API/web URLs; see `docs/features/bank-mobile.md`. Keep credentials/tokens out of route params and logs. Tokens use SecureStore on both platforms. Do not cite mock MFA as an implemented PCI control. No DI framework or global-state dependency is needed.
+
+### Database commands
 
 ```sh
 docker compose exec parking-db psql -U postgres -d parking_system      # DBs: bank | parking_system | payment_processor
@@ -180,6 +200,7 @@ To reset one system's DB during development, drop its volume and start it again:
 ```sh
 cd parking_system/backend && ./mvnw test                     # or: ./mvnw spring-boot:run (needs the DB: docker compose up -d --wait parking-db)
 cd parking_system/frontend && npm ci && npm run lint && npm run build   # or: npm run dev
+cd bank/frontend && npm ci && npm test && npm run lint && npm run build
 ```
 
 ### Before you say a change is done
@@ -187,7 +208,7 @@ cd parking_system/frontend && npm ci && npm run lint && npm run build   # or: np
 Run the following for every system you touched:
 
 1. Backend: `docker compose run --rm --no-deps <system>-backend mvn -B test` passes.
-2. Frontend: `npm run lint` and `npm run build` pass.
+2. Frontend: available tests pass, and `npm run lint` and `npm run build` pass.
 3. If you changed runtime config, Compose, migrations or cross-system calls: `docker compose --profile all up --build --wait` succeeds.
 
 ## Git

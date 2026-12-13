@@ -87,13 +87,17 @@ public class CardPaymentService {
                     transaction.getAmountRsd().setScale(2, RoundingMode.HALF_UP).toPlainString(),
                     transaction.getExchangeRate().toPlainString(),
                     transaction.getExpiresAt().toString(),
-                    ACCEPTED_BRANDS);
+                    ACCEPTED_BRANDS,
+                    transaction.getMethod().name());
         });
     }
 
     public CardPaymentResult pay(String paymentId, CardInput input) {
         Instant now = clock.instant();
         BankTransaction found = findOpen(paymentId, now);
+        if (found.getMethod() != rs.ac.uns.sep.team15.bank.payment.model.BankPaymentMethod.CARD) {
+            throw new NotFoundException(NOT_FOUND);
+        }
 
         Map<String, String> errors = CardInputValidator.validate(input, YearMonth.now(clock));
         if (!errors.isEmpty()) {
@@ -115,7 +119,8 @@ public class CardPaymentService {
         try {
             return tx.execute(status -> verifyAndReserve(id, input, now));
         } catch (RuntimeException e) {
-            log.error("Card payment for transaction {} failed unexpectedly", id, e);
+            log.error("Card payment for transaction {} failed unexpectedly ({})", id,
+                    e.getClass().getSimpleName());
             markFailed(id);
             throw new InternalServerErrorException("Payment could not be processed");
         }
