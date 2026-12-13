@@ -19,7 +19,7 @@ Each requirement applies where the table says. "Out of scope" means that system 
 | --- | --- | --- | --- |
 | 3 Stored account data | **In scope.** PAN encrypted plus a lookup hash, masked display, no CVV ever, key management ([ADR 0006](0006-card-data-storage.md)) | Stores no card data. Shown by design, no controls. | Never receives card data. Out of scope. |
 | 4 Transmission | In scope | In scope | In scope (browser ↔ parking, parking ↔ PSP, webhooks) |
-| 7 Access control | In scope | In scope (roles `SUPER_ADMIN`, `CLIENT`, deny by default) | In scope: deny by default, users reach only their own vehicles, sessions and orders |
+| 7 Access control | In scope | In scope (roles `SUPER_ADMIN`, `MERCHANT`, deny by default) | In scope: deny by default, users reach only their own vehicles, sessions and orders |
 | 8 Authentication | In scope for staff, admin and customer logins (MFA, [ADR 0008](0008-mfa-with-authenticator-apps.md)) | In scope for admin and client portal users (MFA, forced password change, password policy, lockout) | **Only 8.6:** service credentials (the PSP API key, the webhook secret) come from secrets and are never in code or logs. Parking user accounts are consumer accounts and are **out of scope**. |
 | 10 Logging | In scope | In scope | In scope: logins, and every session and order status change |
 

@@ -18,6 +18,8 @@ import rs.ac.uns.sep.team15.psp.common.exception.NotFoundException;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -29,9 +31,13 @@ class WebSetupTests {
     private MockMvc mvc;
 
     @Test
-    void permitsAnonymousReadsAndWritesWithoutCsrf() throws Exception {
-        mvc.perform(get("/test/setup")).andExpect(status().isOk());
-        mvc.perform(post("/test/setup").contentType("application/json").content("{}"))
+    void deniesAnonymousRequestsByDefault() throws Exception {
+        mvc.perform(get("/test/setup"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+        mvc.perform(get("/test/setup").with(user("test"))).andExpect(status().isOk());
+        mvc.perform(post("/test/setup").with(user("test")).with(csrf())
+                        .contentType("application/json").content("{}"))
                 .andExpect(status().isOk());
     }
 
@@ -49,11 +55,11 @@ class WebSetupTests {
 
     @Test
     void mapsCustomClientErrors() throws Exception {
-        mvc.perform(get("/test/setup/not-found"))
+        mvc.perform(get("/test/setup/not-found").with(user("test")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("Resource not found"));
-        mvc.perform(get("/test/setup/bad-request"))
+        mvc.perform(get("/test/setup/bad-request").with(user("test")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
     }
@@ -61,7 +67,7 @@ class WebSetupTests {
     @Test
     void hidesInternalDetailsForCustomAndUnexpectedFailures() throws Exception {
         for (String path : new String[]{"server-error", "unexpected"}) {
-            mvc.perform(get("/test/setup/" + path))
+            mvc.perform(get("/test/setup/" + path).with(user("test")))
                     .andExpect(status().isInternalServerError())
                     .andExpect(jsonPath("$.code").value(500))
                     .andExpect(jsonPath("$.message").value("Internal server error"));
@@ -70,14 +76,15 @@ class WebSetupTests {
 
     @Test
     void preservesFrameworkErrors() throws Exception {
-        mvc.perform(get("/missing-route"))
+        mvc.perform(get("/missing-route").with(user("test")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
-        mvc.perform(put("/test/setup"))
+        mvc.perform(put("/test/setup").with(user("test")).with(csrf()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().exists("Allow"))
                 .andExpect(jsonPath("$.code").value(405));
-        mvc.perform(post("/test/setup").contentType("application/json").content("{"))
+        mvc.perform(post("/test/setup").with(user("test")).with(csrf())
+                        .contentType("application/json").content("{"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
     }

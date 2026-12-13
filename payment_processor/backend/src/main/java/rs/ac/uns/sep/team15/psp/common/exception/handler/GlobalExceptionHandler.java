@@ -19,6 +19,7 @@ import rs.ac.uns.sep.team15.psp.common.dto.ErrorResponse;
 import rs.ac.uns.sep.team15.psp.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.psp.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.psp.common.exception.NotFoundException;
+import rs.ac.uns.sep.team15.psp.common.exception.UnauthorizedException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -34,6 +35,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException exception) {
         return ResponseEntity.badRequest().body(new ErrorResponse(400, exception.getMessage()));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> handleUnauthorized(UnauthorizedException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse(401, exception.getMessage()));
     }
 
     @ExceptionHandler({InternalServerErrorException.class, Exception.class})
