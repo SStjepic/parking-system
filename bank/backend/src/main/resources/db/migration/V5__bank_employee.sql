@@ -1,0 +1,30 @@
+CREATE TABLE bank_employee (
+                               id                     UUID PRIMARY KEY,
+                               email                  VARCHAR(255) NOT NULL,
+                               full_name              VARCHAR(255) NOT NULL,
+                               role                   VARCHAR(16)  NOT NULL,
+                               status                 VARCHAR(16)  NOT NULL,
+                               password_hash          VARCHAR(255) NOT NULL,
+                               must_change_password   BOOLEAN      NOT NULL DEFAULT TRUE,
+                               password_changed_at    TIMESTAMP WITH TIME ZONE,
+                               totp_secret_ciphertext VARCHAR(512),
+                               mfa_enabled            BOOLEAN      NOT NULL DEFAULT FALSE,
+                               last_totp_step         BIGINT,
+                               failed_login_attempts  INT          NOT NULL DEFAULT 0,
+                               locked_until           TIMESTAMP WITH TIME ZONE,
+                               last_login_at          TIMESTAMP WITH TIME ZONE,
+                               single_admin_key       VARCHAR(5),
+                               created_by             VARCHAR(128) NOT NULL,
+                               created_at             TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                               version                BIGINT       NOT NULL DEFAULT 0,
+                               CONSTRAINT uq_employee_email        UNIQUE (email),
+                               CONSTRAINT uq_employee_single_admin UNIQUE (single_admin_key),
+                               CONSTRAINT chk_employee_email_lower CHECK (email = LOWER(email)),
+                               CONSTRAINT chk_employee_role        CHECK (role IN ('ADMIN', 'EMPLOYEE')),
+                               CONSTRAINT chk_employee_status      CHECK (status IN ('ACTIVE', 'DISABLED')),
+                               CONSTRAINT chk_employee_admin_key   CHECK (
+                                   (role = 'ADMIN' AND single_admin_key = 'ADMIN')
+                                       OR (role = 'EMPLOYEE' AND single_admin_key IS NULL)),
+                               CONSTRAINT chk_employee_mfa_secret  CHECK (mfa_enabled = FALSE OR totp_secret_ciphertext IS NOT NULL),
+                               CONSTRAINT chk_employee_attempts    CHECK (failed_login_attempts >= 0)
+);

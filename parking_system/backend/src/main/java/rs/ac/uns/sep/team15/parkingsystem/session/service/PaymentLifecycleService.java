@@ -19,7 +19,7 @@ import rs.ac.uns.sep.team15.parkingsystem.session.repository.StatusHistoryReposi
 import rs.ac.uns.sep.team15.parkingsystem.vehicle.VehicleRepository;
 
 /**
- * Applies a final PSP status to an order and its session (ADR 0010, ADR 0017). Knows nothing about HTTP.
+ * Applies a final PSP status to an order and its session (ADR 0010, ADR 0028). Knows nothing about HTTP.
  * The caller locks the order first and calls this in the same transaction, so events of one order apply one at a time.
  */
 @Slf4j

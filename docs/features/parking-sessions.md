@@ -37,7 +37,7 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 
 ## Rules and validation
 
-- Statuses, activation, expiry, abandoned payments, overlap: [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md), refined for the webhook (mismatch, overlap definition, paid time) by [ADR 0017](../decisions/0017-parking-payment-confirmation.md)
+- Statuses, activation, expiry, abandoned payments, overlap: [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md), refined for the webhook (mismatch, overlap definition, paid time) by [ADR 0028](../decisions/0028-parking-payment-confirmation.md)
 - Pricing, durations, charging hours, price shown = price charged: [ADR 0011](../decisions/0011-parking-pricing.md)
 - Time types and zone: [ADR 0012](../decisions/0012-time-handling.md)
 - Double-click and retries: [ADR 0009](../decisions/0009-checkout-idempotency-key.md)
@@ -58,7 +58,7 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 | --- | --- |
 | `ParkingZone` | Remove `currency`. `minDurationMin`/`maxDurationMin` are multiples of 60. Add `chargingDays` (comma list of `DayOfWeek` names, e.g. `MONDAY,SATURDAY`). `extensionAllowed` and `maxExtensions` must agree (`maxExtensions = 0` exactly when extensions are not allowed). |
 | `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable. `daysOfWeek` is required (same encoding as `chargingDays`). |
-| `ParkingOrder` | Add `user` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `durationMin` (the order owns the bought time, so an extension order has its own), `version`, `updatedAt`. `merchantOrderId` is a random UUID separate from the ID. No `merchantTimestamp` column: the PSP gets `createdAt`, truncated to milliseconds so every retry sends the stored value. `paidAt` (the clamped PSP confirmation time, set exactly when a `SUCCESS` was applied, enforced by a `CHECK`) is set by the webhook (F5, [ADR 0017](../decisions/0017-parking-payment-confirmation.md)). `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`. |
+| `ParkingOrder` | Add `user` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `durationMin` (the order owns the bought time, so an extension order has its own), `version`, `updatedAt`. `merchantOrderId` is a random UUID separate from the ID. No `merchantTimestamp` column: the PSP gets `createdAt`, truncated to milliseconds so every retry sends the stored value. `paidAt` (the clamped PSP confirmation time, set exactly when a `SUCCESS` was applied, enforced by a `CHECK`) is set by the webhook (F5, [ADR 0028](../decisions/0028-parking-payment-confirmation.md)). `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`. |
 | `ParkingSession` | Add `user` and `version`. No `durationMin` (on the order). `startTime`/`endTime` stay null until activation, enforced by a `CHECK`. |
 | `StatusHistory` | `entityType` (`SESSION`/`ORDER`) + `entityId` instead of two FKs. `oldStatus` is null on the creation row. `actor` is the user whose request caused the change (checkout, and the PSP acknowledgement during it), `null` for system changes (webhook, jobs). `reason` says what triggered it. |
 | `Vehicle` | `deleted` is a plain column filtered in the repository |
@@ -83,7 +83,7 @@ Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed
 
 ## PSP contract
 
-Parking implements [Parking → PSP](../api/parking-psp.md) (initialization) and [PSP → Parking](../api/psp-parking.md) (the signed payment status webhook and the return redirect), both Draft. Credentials and signing are in [ADR 0016](../decisions/0016-parking-psp-authentication.md). The status query and refunds aren't specified yet ([open questions](../open-questions.md)), so orders stop in `REFUND_PENDING` until then.
+Parking implements [Parking → PSP](../api/parking-psp.md) (initialization) and [PSP → Parking](../api/psp-parking.md) (the signed payment status webhook and the return redirect), both Draft. Credentials and signing are in [ADR 0027](../decisions/0027-parking-psp-authentication.md). The status query and refunds aren't specified yet ([open questions](../open-questions.md)), so orders stop in `REFUND_PENDING` until then.
 
 What parking relies on:
 
@@ -229,7 +229,7 @@ curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/js
 
   "Mismatch" means the amount or currency differs, or a stored `pspTransactionId` differs. If the init response was lost, the webhook's `pspTransactionId` is stored instead. An `EXTENSION` order gets a 500 until F7 handles it, and the PSP retries.
 - **Times:** `paidAt = startTime = clamp(occurredAt, order.createdAt, receivedAt)`, `endTime = startTime + durationMin`. History rows use `receivedAt`, actor `NULL`, and a reason like `PSP_SUCCESS (webhook event <eventId>)`. Rows written in one transaction can share `changed_at`. Order them by the `old → new` chain.
-- **Overlap** ([ADR 0017](../decisions/0017-parking-payment-confirmation.md)): another `ACTIVE` or `EXPIRED` session of the vehicle with `start < newEnd AND end > newStart`. Back-to-back sessions are fine. A vehicle deleted while its payment was pending still gets its session.
+- **Overlap** ([ADR 0028](../decisions/0028-parking-payment-confirmation.md)): another `ACTIVE` or `EXPIRED` session of the vehicle with `start < newEnd AND end > newStart`. Back-to-back sessions are fine. A vehicle deleted while its payment was pending still gets its session.
 - **Lock order:** order → vehicle. Checkout locks only the vehicle (then inserts), and its second transaction only the order, so the two can't deadlock.
 - `GET /api/orders/{merchantOrderId}` (login): `{merchantOrderId, type, status, amount, durationMin, createdAt, paidAt, session: {id, status, startTime, endTime, zoneName, licensePlate}}`. 404 for an unknown or someone else's order, 400 for a non-UUID. No PSP or bank IDs.
 - **Return pages** `/payment/success`, `/payment/failed`, `/payment/error`: one page that ignores which URL it is on. It loads the order by `merchantOrderId` and polls every 2 s while it is `CREATED`/`PENDING_PAYMENT`, for at most 60 s, then shows "Still processing". Texts: "Parking active until …" (Belgrade time), "Paid, but the paid time already ended", "Payment failed", "Payment not completed", "Payment received but couldn't be used; it will be refunded", "Payment not found".

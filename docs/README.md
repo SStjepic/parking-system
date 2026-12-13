@@ -80,8 +80,10 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0013: Authentication by client type](decisions/0013-authentication-by-client-type.md) (Proposed)
 - [0014: PCI DSS scope per system](decisions/0014-pci-dss-scope-per-system.md) (Proposed)
 - [0015: Authenticate PSP–Bank calls with timestamped HMAC](decisions/0015-timestamped-hmac-for-psp-bank.md) (Proposed)
-- [0016: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0016-parking-psp-authentication.md) (Proposed)
-- [0017: Parking payment confirmation: mismatches, overlap and paid time](decisions/0017-parking-payment-confirmation.md)
+- [0016: Protect customer identity numbers at rest](decisions/0016-customer-identity-data-protection.md) (Proposed)
+- [0017: Separate customer and employee authentication in the Bank](decisions/0017-separate-bank-customer-authentication.md) (Proposed)
+- [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
+- [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
 
 ### API contracts
 

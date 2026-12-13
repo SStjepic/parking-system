@@ -107,7 +107,8 @@ class PaymentInitServiceTest {
         Merchant merchant = new Merchant();
         merchant.setPspMerchantId("MRC-T-" + UUID.randomUUID().toString().substring(0, 12));
         merchant.setName("Test PSP");
-        merchant.setAccount(newAccount(customer));
+        newAccount(customer);
+        merchant.setPspCustomer(customer);
         merchant.setHmacKeyCiphertext(encryption.encrypt(EncryptionPurpose.MERCHANT_HMAC_KEY,
                 merchant.getPspMerchantId(), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
         merchant.setCallbackUrl("http://payment-processor-backend:8083/api/bank/callback");
@@ -253,10 +254,10 @@ class PaymentInitServiceTest {
     }
 
     @Test
-    void onlyCardPaymentsAreSupportedForNow() {
-        InitPaymentRequest qr = new InitPaymentRequest(psp.getPspMerchantId(), sellerTaxId, "10.00", "RSD",
-                newStan(), "2026-11-25T09:00:00Z", "QR", "http://localhost:5173/payments/return");
-        assertThrows(BadRequestException.class, () -> service.initialize(principal, qr));
+    void unsupportedPaymentMethodsAreRejected() {
+        InitPaymentRequest unsupported = new InitPaymentRequest(psp.getPspMerchantId(), sellerTaxId, "10.00", "RSD",
+                newStan(), "2026-11-25T09:00:00Z", "PAYPAL", "http://localhost:5173/payments/return");
+        assertThrows(BadRequestException.class, () -> service.initialize(principal, unsupported));
     }
 
     @Test

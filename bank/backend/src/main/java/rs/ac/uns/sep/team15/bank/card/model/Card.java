@@ -46,4 +46,7 @@ public class Card {
 
     @Column(name = "cardholder_name", nullable = false, length = 100)
     private String cardholderName;
+
+    @Column(name = "issuance_request_id", unique = true)
+    private UUID issuanceRequestId;
 }

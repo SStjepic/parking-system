@@ -4,7 +4,7 @@
 - **Consumer(s):** Parking (any PSP client integrates the same way)
 - **Status:** Draft. Parking is implemented against it; the PSP owner must agree before it becomes `Agreed`.
 - **Owners:** PSP: student 1 (confirm); Parking: student 3
-- **Decisions:** [ADR 0016](../decisions/0016-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
+- **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 
 ## Flow
 
@@ -19,7 +19,7 @@ This document defines the transaction statuses and conventions that both contrac
 PSP:
 
 1. Store each client's configuration (client portal, or seed data until the portal exists): business data (name, PIB, bank merchant data), subscribed payment methods, and the webhook and return URLs ([PSP → Parking](psp-parking.md)). None of it is sent with a transaction (spec Table 1 notes a and b).
-2. Issue the client's API key, show it once, and let the client regenerate it. Store it only as a SHA-256 hash ([ADR 0016](../decisions/0016-parking-psp-authentication.md)).
+2. Issue the client's API key, show it once, and let the client regenerate it. Store it only as a SHA-256 hash ([ADR 0027](../decisions/0027-parking-psp-authentication.md)).
 3. Authenticate every call to this API by its API key. The key alone identifies the client.
 4. Initialize transactions idempotently on (client, `merchantOrderId`). Amount and currency are fixed at creation.
 5. Serve the payment page at `paymentUrl`: show the client's name, the amount and currency (not editable) and the client's active subscribed methods, then hand off to the chosen method.
@@ -61,7 +61,7 @@ Authorization: Bearer <apiKey>
 ```
 
 - Format: `psp_sk_` + 32 random bytes from `SecureRandom`, base64url without padding (50 characters). Parking treats the key as an opaque string.
-- The PSP stores the lowercase hex SHA-256 of the full key string (UTF-8) and finds the client by that hash. A random 256-bit key can't be brute-forced from its hash, so a slow password hash isn't needed ([ADR 0016](../decisions/0016-parking-psp-authentication.md)).
+- The PSP stores the lowercase hex SHA-256 of the full key string (UTF-8) and finds the client by that hash. A random 256-bit key can't be brute-forced from its hash, so a slow password hash isn't needed ([ADR 0027](../decisions/0027-parking-psp-authentication.md)).
 - No merchant ID is sent: the key identifies the client. This covers Table 1's `MERCHANT_ID` and `MERCHANT_PASSWORD / API_KEY`.
 - A missing, malformed, unknown or regenerated key gets 401, with the same body in every case. An inactive client gets 403.
 - Requests are not signed. TLS protects the key and the request in transit.

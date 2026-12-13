@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.UnauthorizedException;
 
-/** Webhook authentication (contract: docs/api/psp-parking.md, ADR 0016). Never logs the secret or the signature. */
+/** Webhook authentication (contract: docs/api/psp-parking.md, ADR 0027). Never logs the secret or the signature. */
 @Slf4j
 @Component
 public class WebhookSignatureVerifier {

@@ -1,4 +1,4 @@
-# 0016: Merchant API keys and signed webhooks between merchants and the PSP
+# 0027: Merchant API keys and signed webhooks between merchants and the PSP
 
 - **Status:** Proposed
 - **Date:** 2026-12-05
