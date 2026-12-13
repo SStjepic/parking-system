@@ -82,3 +82,17 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0015: Authenticate PSP–Bank calls with timestamped HMAC](decisions/0015-timestamped-hmac-for-psp-bank.md) (Proposed)
 - [0016: Protect customer identity numbers at rest](decisions/0016-customer-identity-data-protection.md) (Proposed)
 - [0017: Separate customer and employee authentication in the Bank](decisions/0017-separate-bank-customer-authentication.md) (Proposed)
+- [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
+- [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
+
+### API contracts
+
+- [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
+- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
+- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
+- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
+
+### Features
+
+- [Parking sessions](features/parking-sessions.md) (student 3)
+- [Bank card payments](features/bank-card-payment.md) (student 2)

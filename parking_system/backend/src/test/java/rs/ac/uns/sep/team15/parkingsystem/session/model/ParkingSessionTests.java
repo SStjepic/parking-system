@@ -1,0 +1,70 @@
+package rs.ac.uns.sep.team15.parkingsystem.session.model;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+
+import rs.ac.uns.sep.team15.parkingsystem.user.User;
+import rs.ac.uns.sep.team15.parkingsystem.vehicle.Vehicle;
+import rs.ac.uns.sep.team15.parkingsystem.zone.ParkingZone;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+
+class ParkingSessionTests {
+
+    private static final Instant CREATED_AT = Instant.parse("2027-01-18T16:30:00Z");
+    private static final Instant NOW = Instant.parse("2027-01-18T16:31:00Z");
+
+    private final ParkingSession session = new ParkingSession(mock(User.class), mock(Vehicle.class),
+            mock(ParkingZone.class), CREATED_AT);
+
+    @Test
+    void activateSetsTimesAndStatusTogether() {
+        StatusHistory row = session.activate(CREATED_AT.plusSeconds(10), 120, "PSP_SUCCESS", NOW);
+
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session.getStartTime()).isEqualTo(CREATED_AT.plusSeconds(10));
+        assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(10 + 7200));
+        assertThat(row.getEntityType()).isEqualTo(StatusHistory.SESSION);
+        assertThat(row.getOldStatus()).isEqualTo("PENDING_PAYMENT");
+        assertThat(row.getNewStatus()).isEqualTo("ACTIVE");
+        assertThat(row.getActor()).isNull();
+        assertThat(row.getChangedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void expireOnlyFromActive() {
+        assertThatThrownBy(() -> session.expire("PAID_TIME_ENDED", NOW)).isInstanceOf(IllegalStateException.class);
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+
+        StatusHistory row = session.expire("PAID_TIME_ENDED", NOW);
+
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.EXPIRED);
+        assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(3600));
+        assertThat(row.getOldStatus()).isEqualTo("ACTIVE");
+        assertThat(row.getNewStatus()).isEqualTo("EXPIRED");
+    }
+
+    @Test
+    void cancelOnlyWhilePending() {
+        StatusHistory row = session.cancel("ORDER_FAILED", NOW);
+
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.CANCELLED);
+        assertThat(row.getNewStatus()).isEqualTo("CANCELLED");
+        assertThatThrownBy(() -> session.activate(NOW, 60, "PSP_SUCCESS", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(session.getStartTime()).isNull();
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.CANCELLED);
+    }
+
+    @Test
+    void activeSessionCannotBeCancelledOrActivatedAgain() {
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+
+        assertThatThrownBy(() -> session.cancel("X", NOW)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> session.activate(NOW, 120, "X", NOW)).isInstanceOf(IllegalStateException.class);
+        assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(3600));
+    }
+}
