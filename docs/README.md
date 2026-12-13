@@ -85,6 +85,9 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0018: Separate PSP bank identity from business sellers](decisions/0018-separate-psp-bank-identity-from-sellers.md)
 - [0019: Record employee account deposits as credit postings](decisions/0019-employee-account-deposits.md) (Proposed)
 - [0020: Separate Bank runtime and migration database roles](decisions/0020-bank-database-runtime-privileges.md)
+- [0021: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
+- [0022: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
+- [0023: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
 
 ### API contracts
 
@@ -94,6 +97,8 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
 - Next up: `api/parking-psp.md`. See [open questions](open-questions.md).
+- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
+- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
 
 ### Features
 

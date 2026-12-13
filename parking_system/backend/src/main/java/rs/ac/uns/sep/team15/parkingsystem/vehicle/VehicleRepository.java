@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
 
@@ -14,4 +16,12 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     Optional<Vehicle> findByUserIdAndLicensePlate(UUID userId, String licensePlate);
 
     Optional<Vehicle> findByIdAndUserIdAndDeletedFalse(UUID id, UUID userId);
+
+    /** Serializes checkouts and activations of one vehicle (ADR 0010). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Vehicle> findLockedByIdAndUserIdAndDeletedFalse(UUID id, UUID userId);
+
+    /** Includes deleted vehicles: a vehicle deleted while its payment was pending still gets its paid session. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Vehicle> findLockedById(UUID id);
 }

@@ -22,8 +22,17 @@ export function Layout() {
           <Link to="/" className="font-semibold">
             Parking system
           </Link>
+          <NavLink to="/checkout" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
+            Park
+          </NavLink>
+          <NavLink to="/zones" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
+            Zones
+          </NavLink>
           <NavLink to="/vehicles" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
             Vehicles
+          </NavLink>
+          <NavLink to="/history" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
+            History
           </NavLink>
           <span className="ml-auto text-sm text-slate-600">{user.email}</span>
           <button
