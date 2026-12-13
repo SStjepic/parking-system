@@ -84,6 +84,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0017: Separate customer and employee authentication in the Bank](decisions/0017-separate-bank-customer-authentication.md) (Proposed)
 - [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
 - [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
+- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
 
 ### API contracts
 

@@ -50,3 +50,33 @@ const INSTANT_FORMAT = new Intl.DateTimeFormat("sr-RS", {
 export function formatInstant(iso) {
   return INSTANT_FORMAT.format(new Date(iso));
 }
+
+// Users see outcomes, not internal states.
+const SESSION_STATUS_LABELS = {
+  ACTIVE: "Active",
+  EXPIRED: "Ended",
+  CANCELLED: "Not started",
+  PENDING_PAYMENT: "Awaiting payment",
+};
+const ORDER_STATUS_LABELS = {
+  CREATED: "Processing",
+  PENDING_PAYMENT: "Processing",
+  PAID: "Paid",
+  FAILED: "Failed",
+  CANCELLED: "Not completed",
+  REFUND_PENDING: "Refund pending",
+  REFUNDED: "Refunded",
+};
+const ORDER_TYPE_LABELS = { INITIAL: "Parking", EXTENSION: "Extension" };
+
+export const sessionStatusLabel = (status) => SESSION_STATUS_LABELS[status] ?? status;
+export const orderStatusLabel = (status) => ORDER_STATUS_LABELS[status] ?? status;
+export const orderTypeLabel = (type) => ORDER_TYPE_LABELS[type] ?? type;
+
+export function formatCountdown(ms) {
+  const totalSeconds = Math.ceil(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}

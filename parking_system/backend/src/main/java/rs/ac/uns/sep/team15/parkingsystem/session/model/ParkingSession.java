@@ -90,6 +90,11 @@ public class ParkingSession {
         return changeStatus(SessionStatus.CANCELLED, reason, now);
     }
 
+    /** ADR 0010: time decides, so an {@code ACTIVE} session past its end shows as {@code EXPIRED} before the job runs. */
+    public SessionStatus displayStatus(Instant now) {
+        return status == SessionStatus.ACTIVE && !endTime.isAfter(now) ? SessionStatus.EXPIRED : status;
+    }
+
     /** Every status change goes through here, so none happens without its history row. Always a system change. */
     private StatusHistory changeStatus(SessionStatus next, String reason, Instant now) {
         if (!status.canChangeTo(next)) {

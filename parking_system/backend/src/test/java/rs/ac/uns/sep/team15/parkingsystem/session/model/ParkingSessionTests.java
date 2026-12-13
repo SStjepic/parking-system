@@ -67,4 +67,28 @@ class ParkingSessionTests {
         assertThatThrownBy(() -> session.activate(NOW, 120, "X", NOW)).isInstanceOf(IllegalStateException.class);
         assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(3600));
     }
+
+    @Test
+    void displayStatusFollowsEndTime() {
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+        Instant end = CREATED_AT.plusSeconds(3600);
+
+        assertThat(session.displayStatus(end.minusMillis(1))).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session.displayStatus(end)).isEqualTo(SessionStatus.EXPIRED);
+        assertThat(session.displayStatus(end.plusSeconds(60))).isEqualTo(SessionStatus.EXPIRED);
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
+    }
+
+    @Test
+    void displayStatusOfOtherStatusesIsTheStoredOne() {
+        assertThat(session.displayStatus(NOW)).isEqualTo(SessionStatus.PENDING_PAYMENT);
+        session.cancel("ORDER_FAILED", NOW);
+        assertThat(session.displayStatus(NOW)).isEqualTo(SessionStatus.CANCELLED);
+
+        ParkingSession expired = new ParkingSession(mock(User.class), mock(Vehicle.class), mock(ParkingZone.class),
+                CREATED_AT);
+        expired.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+        expired.expire("SESSION_ENDED", CREATED_AT.plusSeconds(3600));
+        assertThat(expired.displayStatus(CREATED_AT)).isEqualTo(SessionStatus.EXPIRED);
+    }
 }
