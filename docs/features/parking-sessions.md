@@ -2,7 +2,7 @@
 
 - **Owner:** student 3
 - **Systems:** parking system (backend, frontend)
-- **Status:** In progress (F1 authentication and F2 vehicles done)
+- **Status:** In progress (F1 authentication, F2 vehicles and F3 zones, tariffs and pricing done)
 - **Spec:** "Parking sistem" (user features, zone rules, payment via PSP), "Kontrolne tačke" KT1: implementation of the parking system and session activation
 
 ## Scope
@@ -56,8 +56,8 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 
 | Entity | Change |
 | --- | --- |
-| `ParkingZone` | Remove `currency`. `minDurationMin`/`maxDurationMin` are multiples of 60. |
-| `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable |
+| `ParkingZone` | Remove `currency`. `minDurationMin`/`maxDurationMin` are multiples of 60. Add `chargingDays` (comma list of `DayOfWeek` names, e.g. `MONDAY,SATURDAY`). `extensionAllowed` and `maxExtensions` must agree (`maxExtensions = 0` exactly when extensions are not allowed). |
+| `Tariff` | `pricePerHour` + `currency` form a `Money` embeddable. `daysOfWeek` is required (same encoding as `chargingDays`). |
 | `ParkingOrder` | Add `userId` and `idempotencyKey` (`UNIQUE (user_id, idempotency_key)`), `version`, `merchantTimestamp`, `updatedAt`, `paidAt`. `amount` + `currency` form a `Money` embeddable. `OrderStatus` adds `PENDING_PAYMENT` and `CANCELLED`. |
 | `ParkingSession` | Unchanged (`startTime`/`endTime` stay null until activation) |
 | `Vehicle` | `deleted` is a plain column filtered in the repository |
@@ -66,16 +66,16 @@ The diagram still needs re-exporting with these changes.
 
 ### Seed data
 
-3–4 zones in a Flyway migration that together exercise the rules, e.g.:
+Four zones in `V4__zones_and_tariffs.sql` that together exercise the rules:
 
-| Zone | Type | Hours | Charging | Extensions | Tariffs |
+| Zone | Type | Hours | Charging | Extensions | Tariffs (RSD per hour) |
 | --- | --- | --- | --- | --- | --- |
-| Red | `ZONE` | 1 | Mon–Sat 07–21 | not allowed | one rate |
-| Yellow | `ZONE` | 1–2 | Mon–Sat 07–21 | max 1 | one rate |
-| Green | `ZONE` | 1–3 | Mon–Sat 07–21 | max 2 | cheaper from 18:00 (tariff boundary) |
-| Garage | `LOCATION` | 1–12 | daily 06–23 | max 3 | weekday and weekend rates |
+| Red zone | `ZONE` | 1 | Mon–Sat 07–21 | not allowed | Mon–Sat 07–21: 150.00 |
+| Yellow zone | `ZONE` | 1–2 | Mon–Sat 07–21 | max 1 | Mon–Sat 07–21: 120.00 |
+| Green zone | `ZONE` | 1–3 | Mon–Sat 07–21 | max 2 | Mon–Sat 07–18: 100.00, 18–21: 70.00 (tariff boundary) |
+| Garage Centar | `LOCATION` | 1–12 | every day 06–23 | max 3 | Mon–Fri 06–23: 90.00, Sat–Sun 06–23: 60.00 |
 
-Prices are in RSD. Tariff windows of one zone don't overlap.
+Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed (`a0000000-…-00000000000N` for zones, `b0000000-…` for tariffs).
 
 ## Assumed PSP contract
 
@@ -149,7 +149,32 @@ Planned env vars (none exist yet):
 
 Log in at `http://localhost:5172` and open **Vehicles** in the header (`/vehicles`). Add, delete (with a confirmation dialog) and re-add plates there.
 
+## Zones and pricing (built, F3)
+
+- `GET /api/zones` (200, active zones sorted by name, each with its tariffs), `GET /api/zones/{id}` (200; 404 if unknown or inactive; 400 for a non-UUID ID), `POST /api/quotes` `{zoneId, durationMin}` → 200 `{zoneId, durationMin, price, tariffId, startsAt}` (computes only, saves nothing; `startsAt` is now). All require login; the quote needs CSRF like every POST.
+- **Money JSON:** `{"amount": "300.00", "currency": "RSD"}`. The amount is a string at the currency's ISO 4217 scale, so the browser never treats it as a float. The `Money` record rejects an amount with more decimals than the currency allows and pads fewer (no rounding). The frontend shows exactly the decimals it receives.
+- **Rule times** (`chargingFrom`, `timeFrom`, ...) are local Belgrade wall-clock times, sent as `"07:00:00"` and shown as-is. Days are arrays of `DayOfWeek` names.
+- **Windows** are `[from, to)`: a start at exactly `chargingTo` (21:00) is free, a start at `chargingFrom` is charged. Tariff `validFrom`/`validTo` are inclusive dates. Windows can't cross midnight (`CHECK from < to`).
+- **Checks and messages** (400): `"Duration must be between 1 and 3 hours in this zone"` (or `"... must be 1 hour ..."`), `"Duration must be a whole number of hours"`, `"Parking is free in this zone at this time"`. Unknown or inactive zone: 404 `"Zone not found"`. Zero or several matching tariffs: generic 500, with the zone and local time in the ERROR log.
+- The zone's `[min, max]` range is checked by `ParkingZone.requireAllowedDuration`, not by `PricingService`. Pricing only checks whole hours, charging hours and the tariff, so extensions (F7) can use the same price function with their own duration rule.
+
+### How to try it locally
+
+Log in at `http://localhost:5172` and open **Zones** (`/zones`). For a quote with curl (register the account in the UI first):
+
+```sh
+B=localhost:5172/api; tok() { awk '$6=="XSRF-TOKEN"{print $7}' jar; }
+curl -s -c jar -b jar $B/auth/csrf
+curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.rs","password":"your-password"}' $B/auth/login
+curl -s -c jar -b jar $B/auth/csrf   # login rotates the token
+curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/json' \
+  -d '{"zoneId":"a0000000-0000-4000-8000-000000000003","durationMin":120}' $B/quotes
+```
+
 ## Tests
+
+Built (F3): `common/MoneyTests` (scale check and padding, unknown currencies, nulls, exact multiplication), `zone/PricingServiceTests` (whole hours, charging hours boundaries, missing and overlapping tariffs, inclusive validity dates, tariff at start across 18:00, DST with hardcoded UTC instants), `zone/ParkingZoneTests` (duration range and messages), `zone/DaysOfWeekConverterTests`, `zone/ZoneSeedTests` (every charging hour of every seeded zone has exactly one tariff), `zone/ZoneControllerTests` (response shape incl. string amounts, inactive and unknown zones, 401), `zone/QuoteControllerTests` (price from the injected clock, tariff boundary, nothing saved, rule violations, validation, 404, generic 500 for a misconfigured zone, 401, CSRF).
 
 Built (F2): `vehicle/LicensePlatesTests` (normalization, NFC, Turkish locale, length boundaries, any character set, empty input), `vehicle/VehicleControllerTests` (create, validation, 409 after normalization, two users with the same plate, list scoping and order, soft delete, another user's ID → 404, restore of the same row, 401, CSRF), `vehicle/VehicleRepositoryTests` (a deleted vehicle still loads by ID). `support/TestUsers` logs a test user in without BCrypt.
 
@@ -157,6 +182,6 @@ Built (F1): `auth/AuthControllerTests` (register, normalization, duplicate 409, 
 
 Planned:
 
-- Unit tests for pricing (tariff at start, charging hours, missing or overlapping tariffs, DST date) and the status state machines
+- Unit tests for the status state machines
 - MockMvc tests for auth, ownership (another user's IDs return 404), checkout (409 price change, 503 when the PSP is down, idempotent retries), webhook (bad signature, wrong amount, duplicates, success after cancellation) and the jobs with a fixed `Clock`
 - PSP calls stubbed at the HTTP boundary
