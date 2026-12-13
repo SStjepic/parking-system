@@ -74,7 +74,7 @@ The spec requires PCI DSS v4.0.1 requirements 3, 4, 7, 8 and 10. [ADR 0014](docs
 
 - **Money:** use `BigDecimal` (DB `NUMERIC`), always paired with an ISO 4217 currency code. Never `double` or `float`. Round explicitly (`RoundingMode.HALF_UP`, currency scale) at one defined point.
 - **Time:** store `Instant` (DB `TIMESTAMP WITH TIME ZONE`) and convert to local time only for display and zone/tariff rules.
-- **Status changes:** model them as explicit state machines. Allow transitions only from valid states, record every change (status history/audit), and make terminal states final.
+- **Status changes:** model them as explicit state machines. Allow transitions only from valid states, record every change (status history/audit), and make terminal states final. The entity owns the transition: one method per event (e.g. `order.acknowledge(...)`, `session.activate(...)`) checks it, sets every field that belongs to the new state and returns the history row, which the service saves in the same transaction. No public status setter or generic `changeStatus`.
 - **Idempotency:** every externally triggered operation (transaction init, webhook, refund, bank payment) must be safe to repeat. Enforce it with DB unique constraints (e.g. `(clientId, merchantOrderId)`), not only by checking first.
 - **Concurrency:** prevent lost updates with optimistic locking (`@Version`) or conditional updates. Avoid check-then-act races. Concurrent debits of one account must never overdraw it.
 - **No DB transaction may stay open across an HTTP call** to another system. Persist intent first, call out, then record the result.
@@ -88,12 +88,24 @@ The spec requires PCI DSS v4.0.1 requirements 3, 4, 7, 8 and 10. [ADR 0014](docs
 - **API routing:** browser code calls relative `/api/...`. Each Vite dev server proxies `/api` (path unchanged) to its own backend (`API_PROXY_TARGET`). Backend controllers are mapped under `/api`. Browser redirects and payment URLs use published `http://localhost:<port>` URLs, never Docker service names.
 - **Backend-to-backend calls** go over the `public-api` Docker network: `http://bank-backend:8081`, `http://parking-backend:8082`, `http://payment-processor-backend:8083`. Make these base URLs configurable with env vars, using these values as defaults.
 - **Network isolation:** each DB is on an `internal` `*-data` network, reachable only by its own backend and a `*-db-access` forwarder that publishes `127.0.0.1:543X`. Each frontend shares a `*-web` network only with its own backend.
-- **Backend layout:** a package per feature (e.g. `parking/session`, `parking/zone`), plus `common/` and `config/`. Controllers use DTOs (Java records), never expose JPA entities, and keep business logic in services.
+- **Backend layout:** a package per feature (e.g. `parking/session`, `parking/zone`), plus `common/` and `config/`. Every new feature package splits its classes into layer subpackages, as in the bank:
+  - `model/`: entities, enums, value objects.
+  - `repository/`: Spring Data repositories.
+  - `service/`: services and their internal records.
+  - `controller/`: REST controllers.
+  - `dto/`: request and response records.
+  - Other roles get their own subpackage named for the role (e.g. `client/` for an outbound HTTP client, `job/` for scheduled jobs). Tests mirror the package of the class they test.
+  - Older flat packages (parking `auth`, `user`, `audit`, `vehicle`, `zone`) stay as they are. Don't restructure them as part of an unrelated change.
+- **Separation of concerns:**
+  - **Domain logic in `model/`.** An entity guards its own invariants: valid state transitions, fields that must change together, values that never change after creation. It needs no Spring beans, repositories, clock or current user: pass time and actor in as arguments. Domain logic gets plain unit tests, without Spring.
+  - **Orchestration in `service/`.** A service loads and locks entities, decides which domain method to call (rules that span several entities or need a query, e.g. an overlap check), owns transaction boundaries, calls other systems outside transactions, and saves the results.
+  - **Controllers** only map HTTP to a service call: DTOs in and out (Java records), never JPA entities, no business logic.
+  - New entities inside one system's DB reference each other with `@ManyToOne(fetch = FetchType.LAZY)` (the JPA default is eager), not raw ID fields. Reading only `getId()` on a lazy association runs no query. Use `getReferenceById` when only the foreign key is needed.
 - **Lombok** (configured in every backend):
   - DTOs and value objects are Java records, not Lombok classes.
   - Inject dependencies through the constructor with `@RequiredArgsConstructor` and `final` fields. Never use field `@Autowired` in production code.
   - Log with `@Slf4j`.
-  - JPA entities use `@Getter`, `@Setter` only where a field may change, and `@NoArgsConstructor(access = AccessLevel.PROTECTED)`. Never `@Data`, `@EqualsAndHashCode` or `@ToString` on entities: they trigger lazy loading and break `Set`s and Hibernate identity. If an entity needs equality, base it on the ID only.
+  - JPA entities use `@Getter` and `@NoArgsConstructor(access = AccessLevel.PROTECTED)`. `@Setter` only on freely editable fields (e.g. a name). Fields with rules (status, amounts, external IDs) change only through domain methods. Never `@Data`, `@EqualsAndHashCode` or `@ToString` on entities: they trigger lazy loading and break `Set`s and Hibernate identity. If an entity needs equality, base it on the ID only.
   - Exclude secrets, PAN data and hashes from any generated `toString` with `@ToString.Exclude`, or don't generate one. Never use `@Builder` or `@AllArgsConstructor` on entities.
 - **Errors:** throw `NotFoundException` (404), `BadRequestException` (400) or `InternalServerErrorException` (500) from `common/exception`. `GlobalExceptionHandler` returns `ErrorResponse` JSON `{code, message, errors}`. Add a new exception type only when a new HTTP status is needed (e.g. 401, 403, 409).
 - **Database:** Flyway owns the schema (`src/main/resources/db/migration`), with `spring.jpa.hibernate.ddl-auto=validate`.

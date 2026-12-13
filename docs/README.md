@@ -85,6 +85,15 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0018: Separate PSP bank identity from business sellers](decisions/0018-separate-psp-bank-identity-from-sellers.md)
 - [0019: Record employee account deposits as credit postings](decisions/0019-employee-account-deposits.md) (Proposed)
 - [0020: Separate Bank runtime and migration database roles](decisions/0020-bank-database-runtime-privileges.md)
+- [0021: Bank mobile scaffold uses Expo Go and replaceable local services](decisions/0021-bank-mobile-expo-and-mock-services.md) (Superseded by 0025)
+- [0022: Bank mobile uses centralized English content](decisions/0022-bank-mobile-english-content.md) (Superseded by 0026)
+- [0023: Bank mobile targets iOS and Android only](decisions/0023-bank-mobile-native-platforms-only.md)
+- [0024: Reuse bank reservation lifecycle for correlated IPS PR payments](decisions/0024-ips-payment-flow.md) (Superseded by 0025)
+- [0025: Integrate native IPS payments with the customer authentication pipeline](decisions/0025-mobile-customer-authentication-integration.md)
+- [0026: Use static Serbian mobile content and normal development database initialization](decisions/0026-serbian-mobile-content-and-development-data.md)
+- [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
+- [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
+- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
 
 ### API contracts
 
@@ -107,3 +116,18 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)
 - [Bank public currency conversion](features/bank-public-currency-conversion.md) (student 2)
 - [PSP merchant onboarding](features/psp-merchant-onboarding.md) (student 1)
+- [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
+- [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
+- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
+
+### API contracts
+
+- [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
+- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
+- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
+- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
+
+### Features
+
+- [Parking sessions](features/parking-sessions.md) (student 3)
+- [Bank card payments](features/bank-card-payment.md) (student 2)

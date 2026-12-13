@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,12 +14,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import rs.ac.uns.sep.team15.parkingsystem.common.Money;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.NotFoundException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.PriceChangedException;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.ServiceUnavailableException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.UnauthorizedException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -32,6 +37,9 @@ class WebSetupTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void deniesAnonymousByDefault() throws Exception {
@@ -95,7 +103,24 @@ class WebSetupTests {
         mvc.perform(get("/test/setup/conflict").with(user("user")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(409))
-                .andExpect(jsonPath("$.message").value("Already exists"));
+                .andExpect(jsonPath("$.message").value("Already exists"))
+                .andExpect(jsonPath("$.price").doesNotExist());
+        mvc.perform(get("/test/setup/price-changed").with(user("user")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409))
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andExpect(jsonPath("$.price.amount").value("300.00"))
+                .andExpect(jsonPath("$.price.currency").value("RSD"));
+        mvc.perform(get("/test/setup/unavailable").with(user("user")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(503))
+                .andExpect(jsonPath("$.message").value("Payment service unavailable, try again"));
+    }
+
+    @Test
+    void h2WaitsForLocksLongerThanDefault() {
+        // The 2 s default would break the concurrency tests, which hold row locks.
+        assertThat(jdbc.queryForObject("select lock_timeout()", Integer.class)).isEqualTo(10000);
     }
 
     @Test
@@ -153,6 +178,16 @@ class WebSetupTests {
         @GetMapping("/test/setup/conflict")
         void conflict() {
             throw new ConflictException("Already exists");
+        }
+
+        @GetMapping("/test/setup/price-changed")
+        void priceChanged() {
+            throw new PriceChangedException(new Money(new java.math.BigDecimal("300"), "RSD"));
+        }
+
+        @GetMapping("/test/setup/unavailable")
+        void unavailable() {
+            throw new ServiceUnavailableException("Private host details");
         }
 
         @GetMapping("/test/setup/server-error")
