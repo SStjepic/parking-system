@@ -5,7 +5,7 @@
 - **Status:** In progress
 - **Spec:** Bank system; KT1 card payment and payment form validation; security requirements for bank payment
 
-The bank payment API and browser card form are implemented. The PSP callback receiver/integration and a runnable seeded Compose setup remain pending.
+The Bank payment API and browser card form are implemented. The PSP callback receiver for Bank events is implemented; conversion of those events into PSP-to-merchant notifications is still pending.
 
 ## Scope
 
@@ -53,7 +53,7 @@ The system-to-system contracts are [PSP → Bank](../api/psp-bank.md) and [Bank 
 | 2. Peer unavailable | An unavailable or stale FX rate fails init with 503. PSP callback failures are retried by the bank outbox, up to 10 attempts. |
 | 3. User abandons payment | The short-lived form expires; the scheduled job closes unused transactions as `EXPIRED` and queues a callback. |
 | 4. Double payment | Init is idempotent on merchant/STAN/timestamp; the form attempt is claimed once. Database constraints and conditional updates cover concurrent retries. |
-| 5. Delayed confirmation | PSP can query bank status independently of callback delivery; the bank retries callbacks. The PSP callback receiver is still unimplemented/agreement pending. |
+| 5. Delayed confirmation | PSP can query bank status independently of callback delivery; the bank retries callbacks. The PSP callback receiver is implemented. Merchant webhook delivery remains pending. |
 | 6. Concurrent parking extension | Out of scope for the Bank card-payment feature; parking owns session-extension locking and state rules. |
 | 7. Extension confirmed after session expiry | Out of scope for the Bank; the parking/PSP flow must request a reversal when its rules require it. The bank only reverses a currently `RESERVED` transaction. |
 | 8. Concurrent payments on one account | Conditional account reservation prevents the sum of concurrent payments from exceeding the available balance; verified by `PaymentConcurrencyFlowTest`. |

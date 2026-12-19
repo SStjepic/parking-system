@@ -32,7 +32,8 @@ class LegacyMerchantMigrationTests {
                     .target(MigrationVersion.fromVersion("5")).load().migrate();
             insertUser(connection, adminId, "admin@example.com", "SUPER_ADMIN", createdAt);
             insertUser(connection, merchantUserId, "legacy@example.com", "MERCHANT", createdAt.plusSeconds(60));
-            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
+            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                    .target(MigrationVersion.fromVersion("6")).load().migrate();
 
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT id, name, contact_email, created_by FROM merchants WHERE id = ?")) {

@@ -2,7 +2,7 @@
 
 - **Provider:** Parking (any PSP client provides the same endpoint and pages)
 - **Consumer(s):** PSP
-- **Status:** Draft. Parking is implemented against it; the PSP owner must agree before it becomes `Agreed`.
+- **Status:** Parking receiver and browser return page are implemented. PSP outbox sender and merchant webhook delivery remain pending.
 - **Owners:** Parking: student 3; PSP: student 1 (confirm)
 - **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (signing), [ADR 0005](../decisions/0005-status-notifications-outbox.md) (outbox), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 
