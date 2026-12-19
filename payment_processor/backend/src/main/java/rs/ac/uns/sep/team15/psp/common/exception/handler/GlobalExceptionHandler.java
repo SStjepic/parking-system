@@ -5,10 +5,8 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,6 +18,12 @@ import rs.ac.uns.sep.team15.psp.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.psp.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.psp.common.exception.NotFoundException;
 import rs.ac.uns.sep.team15.psp.common.exception.UnauthorizedException;
+import rs.ac.uns.sep.team15.psp.integration.exception.InvalidIntegrationUrlException;
+import rs.ac.uns.sep.team15.psp.payment.exception.InvalidPaymentConfigException;
+import rs.ac.uns.sep.team15.psp.payment.exception.PaymentMethodException;
+import rs.ac.uns.sep.team15.psp.transactions.dto.ApiErrorResponse;
+import rs.ac.uns.sep.team15.psp.transactions.exception.InvalidTransactionRequestException;
+import rs.ac.uns.sep.team15.psp.transactions.exception.TransactionException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -71,5 +75,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String message = httpStatus != null ? httpStatus.getReasonPhrase() : "Request failed";
         Object response = body instanceof ErrorResponse ? body : new ErrorResponse(status.value(), message);
         return super.handleExceptionInternal(exception, response, headers, status, request);
+    }
+
+    @ExceptionHandler(PaymentMethodException.class)
+    ProblemDetail handle(PaymentMethodException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(e.getStatus(), e.getMessage());
+        pd.setProperty("code", e.getErrorCode());
+        if (e instanceof InvalidPaymentConfigException ice) {
+            pd.setProperty("errors", ice.getFieldErrors());
+        }
+        return pd;
+    }
+
+    @ExceptionHandler(InvalidIntegrationUrlException.class)
+    ProblemDetail invalidUrls(InvalidIntegrationUrlException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        pd.setProperty("code", "INVALID_URLS");
+        pd.setProperty("errors", e.getFieldErrors());
+        return pd;
+    }
+
+    @ExceptionHandler(TransactionException.class)
+    ResponseEntity<ApiErrorResponse> handleTransaction(TransactionException e) {
+        return ResponseEntity.status(e.getStatus())
+                .body(ApiErrorResponse.of(e.getStatus(), e.getMessage(), e.getReason()));
+    }
+
+    @ExceptionHandler(InvalidTransactionRequestException.class)
+    ResponseEntity<ApiErrorResponse> handleInvalidRequest(InvalidTransactionRequestException e) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.validation(e.getFieldErrors()));
     }
 }
