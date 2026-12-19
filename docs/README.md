@@ -98,12 +98,12 @@ Create a feature doc when you start a feature, and keep it current until the fea
 ### API contracts
 
 - [PSP → Bank payment API](api/psp-bank.md) (implemented on the Bank side)
-- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender implemented; PSP receiver contract pending)
+- [Bank → PSP payment status callback](api/bank-psp.md) (Bank sender and PSP receiver implemented; merchant delivery pending)
 - [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; authentication page at `/customer`, customer data UI out of scope)
 - [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
 - [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
-- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Draft; implemented on the Parking side)
+- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Parking implemented; PSP sender pending)
 
 ### Features
 
@@ -117,3 +117,8 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank employee account deposits](features/bank-employee-account-deposits.md) (student 2)
 - [Bank public currency conversion](features/bank-public-currency-conversion.md) (student 2)
 - [PSP merchant onboarding](features/psp-merchant-onboarding.md) (student 1)
+- [PSP login](features/psp-login.md) (student 1)
+- [PSP merchant integration configuration](features/psp-merchant-integration.md) (student 1)
+- [PSP Bank payment integration](features/psp-bank-payment-integration.md) (student 1 and student 2)
+- [Parking payment confirmation and return](features/parking-payment-confirmation.md) (student 3)
+- [Local Docker and integration configuration](features/local-docker-and-integration-config.md) (team)
