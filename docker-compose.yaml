@@ -185,8 +185,9 @@ services:
       DB_PASSWORD: postgres
       SERVER_PORT: 8082
       CORS_ALLOWED_ORIGINS: http://localhost:5171,http://localhost:5172,http://localhost:5173
-      PSP_API_KEY: ${PSP_API_KEY:-}
-      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-}
+      PSP_API_KEY: ${PSP_API_KEY:-psp_sk_nzmhFcsDe1wt62Yjo8wP2hrb-kpkKq_WTQ1wbbxanrM}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-psp_whsec_q6E9V9eRpNnZ840IEkROc1X6z7jNPxbrLTHpSYOL944}
+      PSP_BASE_URL: ${PSP_BASE_URL:-http://payment-processor-backend:8083}
     ports:
       - "127.0.0.1:8082:8082"
     volumes:
