@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
+import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;
+import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
 import rs.ac.uns.sep.team15.psp.common.dto.ErrorResponse;
 import rs.ac.uns.sep.team15.psp.common.exception.BadRequestException;
 import rs.ac.uns.sep.team15.psp.common.exception.InternalServerErrorException;
@@ -104,5 +105,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidTransactionRequestException.class)
     ResponseEntity<ApiErrorResponse> handleInvalidRequest(InvalidTransactionRequestException e) {
         return ResponseEntity.badRequest().body(ApiErrorResponse.validation(e.getFieldErrors()));
+    }
+
+    @ExceptionHandler(BankCallbackException.class)
+    ResponseEntity<ApiErrorResponse> handle(BankCallbackException e) {
+        return ResponseEntity.status(e.getStatus())
+                .body(ApiErrorResponse.of(e.getStatus(), e.getMessage(), "BANK_CALLBACK_REJECTED"));
     }
 }

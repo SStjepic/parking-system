@@ -23,7 +23,7 @@ function AppContent() {
 function App() {
   const pathname = window.location.pathname;
   if (pathname === "/pay" || pathname.startsWith("/pay/")) {
-    const match = pathname.match(/^\/pay\/([^/]+)\/?$/);
+    const match = pathname.match(/^\/pay\/([^/]+)(?:\/return)?\/?$/);
     const token = (() => {
       try {
         return match ? decodeURIComponent(match[1]) : null;

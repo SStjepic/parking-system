@@ -101,11 +101,28 @@ public class PspTransaction {
         this.paymentMethod = method;
     }
 
-    private void moveTo(TransactionStatus next, Instant now) {
+    public void changeStatus(TransactionStatus next, Instant now) {
         if (!status.canTransitionTo(next)) {
             throw new IllegalStateException("Illegal transition " + status + " -> " + next);
         }
         this.status = next;
+        this.updatedAt = now;
+    }
+
+    public void moveTo(TransactionStatus next, Instant now) {
+        if (!status.canTransitionTo(next)) {
+            throw new IllegalStateException("Illegal transition " + status + " -> " + next);
+        }
+        this.status = next;
+        this.updatedAt = now;
+    }
+    /** The only allowed move out of a failed state: the bank confirms money after the failure was reported. */
+    public void confirmLatePayment(Instant now) {
+        if (status != TransactionStatus.FAILED && status != TransactionStatus.ERROR
+                && status != TransactionStatus.EXPIRED) {
+            throw new IllegalStateException("Not a failed transaction: " + status);
+        }
+        this.status = TransactionStatus.SUCCESS;
         this.updatedAt = now;
     }
 }

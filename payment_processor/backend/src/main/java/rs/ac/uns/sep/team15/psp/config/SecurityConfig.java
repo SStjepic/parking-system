@@ -85,9 +85,20 @@ public class SecurityConfig {
         return http.build();
     }
 
-
+    /** Bank callbacks: no session, no CSRF. Authenticity is proven by the HMAC signature (BankCallbackService). */
     @Bean
     @Order(3)
+    SecurityFilterChain bankCallbackFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/api/bank/callback")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll());
+        return http.build();
+    }
+
+
+    @Bean
+    @Order(4)
     SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
             AuditService audit) throws Exception {
         return http

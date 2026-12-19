@@ -39,4 +39,19 @@ public class TransactionException extends RuntimeException {
         return new TransactionException(HttpStatus.GONE, "PAYMENT_EXPIRED",
                 "The payment window has expired");
     }
+
+    public static TransactionException paymentProviderRejected() {
+        return new TransactionException(HttpStatus.BAD_GATEWAY, "PAYMENT_PROVIDER_ERROR",
+                "The payment provider rejected the request");
+    }
+
+    public static TransactionException paymentProviderUnavailable() {
+        return new TransactionException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_PROVIDER_UNAVAILABLE",
+                "The payment provider is temporarily unavailable, please try again");
+    }
+
+    public static TransactionException merchantNotConfigured() {
+        return new TransactionException(HttpStatus.CONFLICT, "MERCHANT_NOT_CONFIGURED",
+                "The merchant is not fully configured for bank payments");
+    }
 }

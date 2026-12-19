@@ -21,4 +21,8 @@ public interface PspTransactionRepository extends JpaRepository<PspTransaction, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from PspTransaction t where t.paymentToken = :token")
     Optional<PspTransaction> findByPaymentTokenForUpdate(@Param("token") String token);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from PspTransaction t where t.id = :id")
+    Optional<PspTransaction> findByIdForUpdate(@Param("id") UUID id);
 }

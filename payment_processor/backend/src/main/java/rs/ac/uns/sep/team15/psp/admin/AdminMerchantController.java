@@ -27,7 +27,7 @@ public class AdminMerchantController {
     ResponseEntity<MerchantResponse> createMerchant(@Valid @RequestBody CreateMerchantRequest request,
             @AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest servletRequest) {
         MerchantResponse created = merchantService.createMerchant(request.name(), request.email(),
-                user.id(), user.email(), servletRequest.getRemoteAddr());
+                user.id(), user.email(), servletRequest.getRemoteAddr(), request.taxId());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 }

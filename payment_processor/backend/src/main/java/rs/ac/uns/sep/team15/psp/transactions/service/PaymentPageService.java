@@ -8,10 +8,17 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import rs.ac.uns.sep.team15.psp.bank.client.BankPaymentClient;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankInitResponse;
+import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
+import rs.ac.uns.sep.team15.psp.bank.exception.BankUnavailableException;
+import rs.ac.uns.sep.team15.psp.bank.service.BankPaymentInitializer;
+import rs.ac.uns.sep.team15.psp.bank.service.BankPaymentSession;
 import rs.ac.uns.sep.team15.psp.merchant.Merchant;
 import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethod;
@@ -29,15 +36,16 @@ import rs.ac.uns.sep.team15.psp.transactions.model.StatusChangeSource;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatusHistory;
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
-import rs.ac.uns.sep.team15.psp.transactions.repository.TransactionStatusHistoryRepository;
 
 /** Use cases behind the buyer-facing payment page. Everything is looked up by payment token. */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class PaymentPageService {
 
     private final PspTransactionRepository transactionRepository;
-    private final TransactionStatusHistoryRepository historyRepository;
+    private final BankPaymentInitializer bankPaymentInitializer;
+    private final BankPaymentClient bankPaymentClient;
     private final MerchantRepository merchantRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final PaymentMethodService paymentMethodService;
@@ -63,36 +71,29 @@ public class PaymentPageService {
                 status, tx.getExpiresAt(), methods);
     }
 
-    @Transactional
+    // Deliberately NOT @Transactional: the bank call must never hold a database connection or a row lock.
     public SelectMethodResponse selectMethod(String token, PaymentMethodCode method) {
-        PspTransaction tx = transactionRepository.findByPaymentTokenForUpdate(token)
-                .orElseThrow(TransactionException::notFound);
-
-        // Double click or page refresh: same method already chosen, so answer the same way.
-        if (tx.getStatus() == TransactionStatus.PENDING && tx.getPaymentMethod() == method) {
-            return toSelectResponse(tx);
+        // Step 1 (short transaction): validate, go PENDING, store STAN + timestamp.
+        BankPaymentSession session = bankPaymentInitializer.begin(token, method);
+        if (!session.needsBankCall()) {
+            return new SelectMethodResponse(TransactionStatus.PENDING, session.method(), session.redirectUrl());
         }
 
-        Instant now = clock.instant();
-        TransactionStatus status = tx.effectiveStatus(now);
-        if (status == TransactionStatus.EXPIRED) {
-            throw TransactionException.expired();
+        try {
+            // Step 2 (no transaction): signed call to the bank.
+            BankInitResponse form = bankPaymentClient.createPayment(session.request());
+            // Step 3 (short transaction): store the bank's answer.
+            String redirectUrl = bankPaymentInitializer.complete(session.transactionId(), form);
+            return new SelectMethodResponse(TransactionStatus.PENDING, session.method(), redirectUrl);
+        } catch (BankRejectedException e) {
+            log.warn("Bank rejected payment for transaction {}: {}", session.transactionId(), e.getMessage());
+            bankPaymentInitializer.failRejected(session.transactionId());
+            throw TransactionException.paymentProviderRejected();
+        } catch (BankUnavailableException e) {
+            // Outcome unknown: the transaction stays PENDING and a repeated click retries with the same STAN.
+            log.warn("Bank unavailable for transaction {}: {}", session.transactionId(), e.getMessage());
+            throw TransactionException.paymentProviderUnavailable();
         }
-        if (status != TransactionStatus.CREATED) {
-            throw TransactionException.invalidState();
-        }
-        if (!paymentMethodService.availableCodes(tx.getMerchantId()).contains(method)) {
-            throw TransactionException.methodNotAvailable();
-        }
-
-        TransactionStatus previous = tx.getStatus();
-        tx.selectMethod(method, now);
-        historyRepository.save(new TransactionStatusHistory(
-                tx.getId(), previous, tx.getStatus(), StatusChangeSource.METHOD_SELECTED, now));
-
-        // NEXT STEP: call the payment plugin / bank here to obtain the redirect URL,
-        // and move the transaction to ERROR if the bank rejects the request.
-        return toSelectResponse(tx);
     }
 
     @Transactional(readOnly = true)
@@ -105,9 +106,6 @@ public class PaymentPageService {
         return new PaymentStatusResponse(status, status.isFinal(), redirectUrl);
     }
 
-    private SelectMethodResponse toSelectResponse(PspTransaction tx) {
-        return new SelectMethodResponse(tx.getStatus(), tx.getPaymentMethod(), null);
-    }
 
     private List<PaymentMethodOption> availableMethods(UUID merchantId) {
         Set<PaymentMethodCode> available = new HashSet<>(paymentMethodService.availableCodes(merchantId));

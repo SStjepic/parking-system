@@ -138,7 +138,7 @@ class AuthControllerTests {
         String adminEmail = createUser();
         PspUser admin = users.findByEmail(adminEmail).orElseThrow();
         String email = "merchant@example.com";
-        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW, null));
         users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
                 merchant.getId(), NOW, NOW.plus(Duration.ofHours(72))));
         MockHttpSession session = loggedIn(email);
@@ -335,7 +335,7 @@ class AuthControllerTests {
     private String createMerchantUser(String email, Instant tempPasswordExpiresAt) {
         String adminEmail = createUser();
         PspUser admin = users.findByEmail(adminEmail).orElseThrow();
-        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW, null));
         users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
                 merchant.getId(), NOW, tempPasswordExpiresAt));
         return email;

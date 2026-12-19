@@ -152,6 +152,12 @@ export function PublicPaymentPage({ token }) {
     }
   }
 
+  useEffect(() => {
+    if (nextPaymentUrl) {
+      window.location.assign(nextPaymentUrl);
+    }
+  }, [nextPaymentUrl]);
+
   if (!token) {
     return <PaymentShell><UnavailableState message="This payment link is incomplete or invalid." /></PaymentShell>;
   }

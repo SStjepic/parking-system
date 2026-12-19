@@ -1,0 +1,126 @@
+package rs.ac.uns.sep.team15.psp.bank.client;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Clock;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
+
+
+import lombok.extern.slf4j.Slf4j;
+import rs.ac.uns.sep.team15.psp.bank.config.BankProperties;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankInitRequest;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankInitResponse;
+import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
+import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
+import rs.ac.uns.sep.team15.psp.bank.exception.BankUnavailableException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+/** PSP -> Bank: creates a bank payment form (PSP -> Bank contract, POST /api/bank/payments). */
+@Component
+@Slf4j
+public class BankPaymentClient {
+
+    private static final String PAYMENTS_PATH = "/api/bank/payments";
+
+    private final RestClient restClient;
+    private final BankProperties properties;
+    private final HmacSigner signer;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
+
+    public BankPaymentClient(@Qualifier("bankRestClient") RestClient restClient, BankProperties properties,
+                             HmacSigner signer, ObjectMapper objectMapper, Clock clock) {
+        this.restClient = restClient;
+        this.properties = properties;
+        this.signer = signer;
+        this.objectMapper = objectMapper;
+        this.clock = clock;
+    }
+
+    /**
+     * Safe to repeat with the same request: the bank is idempotent on (merchant, stan, pspTimestamp).
+     *
+     * @throws BankRejectedException    definitive failure; the PSP transaction must become ERROR
+     * @throws BankUnavailableException unknown outcome; the buyer may simply try again
+     */
+    public BankInitResponse createPayment(BankInitRequest request) {
+        // The exact bytes that are signed are the exact bytes that are sent.
+        byte[] body = serialize(request);
+        URI uri = UriComponentsBuilder.fromUriString(properties.baseUrl()).path(PAYMENTS_PATH).build().toUri();
+        String timestamp = String.valueOf(clock.instant().getEpochSecond());
+        String signature = signer.sign(properties.hmacKey(), timestamp, "POST", uri.getRawPath(), body);
+
+        BankInitResponse response;
+        try {
+            response = restClient.post()
+                    .uri(uri)
+                    .headers(h -> {
+                        h.set("X-Merchant-Id", properties.merchantId());
+                        h.set("X-Timestamp", timestamp);
+                        h.set("X-Signature", signature);
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .exchange((req, res) -> {
+                        int status = res.getStatusCode().value();
+                        if (status == 200 || status == 201) {
+                            return res.bodyTo(BankInitResponse.class);
+                        }
+                        log.warn("Bank answered HTTP {} to payment init for stan {}", status, request.stan());
+                        if (status >= 500 || status == 408 || status == 429) {
+                            throw new BankUnavailableException("Bank answered " + status);
+                        }
+                        throw new BankRejectedException("Bank answered " + status);
+                    });
+        } catch (ResourceAccessException e) {
+            throw new BankUnavailableException("Bank unreachable", e);
+        } catch (RestClientException e) {
+            throw new BankUnavailableException("Unreadable bank response", e);
+        }
+
+        validate(request, response);
+        return response;
+    }
+
+    private byte[] serialize(BankInitRequest request) {
+        try {
+            return objectMapper.writeValueAsBytes(request);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Cannot serialize bank request", e);
+        }
+    }
+
+    /** Never trust the answer blindly: it must echo our amount and point to the bank's own page. */
+    private void validate(BankInitRequest request, BankInitResponse response) {
+        boolean valid = response != null
+                && hasText(response.paymentId())
+                && hasText(response.paymentUrl())
+                && response.expiresAt() != null
+                && response.amount() != null
+                && new BigDecimal(request.amount()).compareTo(response.amount()) == 0
+                && request.currency().equals(response.currency())
+                && isAllowedRedirect(response.paymentUrl());
+        if (!valid) {
+            throw new BankRejectedException("Invalid bank response for stan " + request.stan());
+        }
+    }
+
+    /** The buyer's browser is sent to this URL, so it must stay on the bank's origin (no open redirect). */
+    private boolean isAllowedRedirect(String paymentUrl) {
+        String origin = properties.allowedRedirectOrigin().replaceAll("/+$", "");
+        return paymentUrl.startsWith(origin + "/");
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+}
