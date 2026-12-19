@@ -5,6 +5,7 @@ import { ChangePasswordPage } from "./pages/ChangePasswordPage.jsx";
 import { HomePage } from "./pages/HomePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { MerchantDashboardPage } from "./pages/MerchantDashboardPage.jsx";
+import { PublicPaymentPage } from "./pages/PublicPaymentPage.jsx";
 
 function AppContent() {
   const { user, loading, logout, changePassword } = useAuth();
@@ -20,6 +21,19 @@ function AppContent() {
 }
 
 function App() {
+  const pathname = window.location.pathname;
+  if (pathname === "/pay" || pathname.startsWith("/pay/")) {
+    const match = pathname.match(/^\/pay\/([^/]+)\/?$/);
+    const token = (() => {
+      try {
+        return match ? decodeURIComponent(match[1]) : null;
+      } catch {
+        return null;
+      }
+    })();
+    return <PublicPaymentPage token={token} />;
+  }
+
   return (
     <AuthProvider>
       <AppContent />

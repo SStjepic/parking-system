@@ -9,7 +9,7 @@ export function setUnauthorizedHandler(handler) {
 
 export class ApiError extends Error {
   constructor(status, body) {
-    super(body?.message ?? `Request failed (${status})`);
+    super(body?.message ?? body?.detail ?? `Request failed (${status})`);
     this.status = status;
     this.errors = body?.errors ?? {};
   }
@@ -46,5 +46,21 @@ export async function api(path, { method = "GET", body } = {}) {
     if (response.status === 401) onUnauthorized();
     throw new ApiError(response.status, data);
   }
+  return data;
+}
+
+export async function publicPaymentApi(token, path = "", { method = "GET", body } = {}) {
+  const headers = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  const response = await fetch(`/api/pay/${encodeURIComponent(token)}${path}`, {
+    method,
+    headers,
+    credentials: "omit",
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+
+  if (!response.ok) throw new ApiError(response.status, data);
   return data;
 }
