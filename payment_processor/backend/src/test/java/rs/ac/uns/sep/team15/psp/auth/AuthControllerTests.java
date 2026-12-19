@@ -125,7 +125,7 @@ class AuthControllerTests {
 
         mvc.perform(post("/api/admin/merchants").session(authenticatedSession).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\"}"))
+                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\",\"taxId\":\"123456789\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Parking System"))
                 .andExpect(jsonPath("$.contactEmail").value("ops@parking.example"));
