@@ -2,6 +2,7 @@ package rs.ac.uns.sep.team15.psp.bank.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankCallbackPayload;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankStatusSnapshot;
+import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;
 import rs.ac.uns.sep.team15.psp.bank.model.BankCallbackEvent;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
@@ -52,7 +55,7 @@ public class BankCallbackProcessor {
 
         Instant now = clock.instant();
         CallbackOutcome outcome = matchesStoredData(event, tx, payment)
-                ? applyEvent(event, tx, payment, now)
+                ? applyEvent(event, tx, payment, now, StatusChangeSource.BANK_CALLBACK)
                 : CallbackOutcome.MISMATCH;
 
         if (outcome == CallbackOutcome.MISMATCH) {
@@ -63,25 +66,65 @@ public class BankCallbackProcessor {
         eventRepository.save(new BankCallbackEvent(event.eventId(), tx.getId(), outcome, now));
     }
 
+    @Transactional
+    public void reconcile(BankStatusSnapshot snapshot) {
+        BankPaymentStatus status = snapshot.persistedStatus();
+        if (status != BankPaymentStatus.RESERVED && status != BankPaymentStatus.FAILED
+                && status != BankPaymentStatus.EXPIRED) return;
+        if (status == BankPaymentStatus.RESERVED && (snapshot.globalTransactionId() == null
+                || snapshot.globalTransactionId().isBlank() || snapshot.acquirerTimestamp() == null)) {
+            throw new IllegalArgumentException("Incomplete bank reservation status");
+        }
+
+        BankPayment existing = bankPaymentRepository.findByStan(snapshot.stan()).orElseThrow();
+        PspTransaction tx = transactionRepository.findByIdForUpdate(existing.getTransactionId()).orElseThrow();
+        if (tx.getStatus() != TransactionStatus.PENDING) return;
+        BankPayment payment = bankPaymentRepository.findByTransactionId(tx.getId()).orElseThrow();
+        BankCallbackPayload observation = new BankCallbackPayload(null, snapshot.merchantId(), snapshot.stan(),
+                snapshot.pspTimestamp(), status, snapshot.globalTransactionId(), snapshot.acquirerTimestamp(),
+                snapshot.amount(), snapshot.currency(), snapshot.amountRsd(), snapshot.failureReason());
+        if (!matchesStoredData(observation, tx, payment)) {
+            log.error("ALERT: bank status does not match transaction {}", tx.getId());
+            return;
+        }
+        applyEvent(observation, tx, payment, clock.instant(), StatusChangeSource.BANK_STATUS_QUERY);
+    }
+
+    @Transactional
+    public void expireUnissuedForm(UUID transactionId) {
+        var tx = transactionRepository.findByIdForUpdate(transactionId).orElseThrow();
+        Instant now = clock.instant();
+        if (tx.getStatus() != TransactionStatus.PENDING || tx.getExpiresAt().isAfter(now)) return;
+        var payment = bankPaymentRepository.findByTransactionId(transactionId).orElseThrow();
+        // A successful initializer commits the form before handing its URL to the buyer.
+        if (!payment.hasPaymentForm()) {
+            settle(tx, TransactionStatus.EXPIRED, now, StatusChangeSource.BANK_STATUS_QUERY);
+        }
+    }
+
     private boolean matchesStoredData(BankCallbackPayload event, PspTransaction tx, BankPayment payment) {
         return payment.getPspTimestamp().equals(event.pspTimestamp())
                 && tx.hasSameAmountAs(event.amount(), event.currency());
     }
 
     private CallbackOutcome applyEvent(BankCallbackPayload event, PspTransaction tx,
-                                       BankPayment payment, Instant now) {
+                                       BankPayment payment, Instant now, StatusChangeSource source) {
+        if ((tx.getStatus() == TransactionStatus.SUCCESS && event.status() != BankPaymentStatus.REVERSED)
+                || payment.getBankStatus() == BankPaymentStatus.REVERSED) {
+            return CallbackOutcome.IGNORED;
+        }
         payment.applyCallback(event.status(), event.globalTransactionId(),
                 event.acquirerTimestamp(), event.failureReason(), now);
 
         return switch (event.status()) {
-            case RESERVED -> applyReservation(tx,event, now);
-            case FAILED -> settle(tx, TransactionStatus.FAILED, now);
-            case EXPIRED -> settle(tx, TransactionStatus.EXPIRED, now);
+            case RESERVED -> applyReservation(tx, event, now, source);
+            case FAILED -> settle(tx, TransactionStatus.FAILED, now, source);
+            case EXPIRED -> settle(tx, TransactionStatus.EXPIRED, now, source);
             case CREATED, REVERSED -> CallbackOutcome.IGNORED;   // a reversal belongs to the refund flow
         };
     }
 
-    private CallbackOutcome applyReservation(PspTransaction tx, BankCallbackPayload event, Instant now) {
+    private CallbackOutcome applyReservation(PspTransaction tx, BankCallbackPayload event, Instant now, StatusChangeSource source) {
         TransactionStatus previous = tx.getStatus();
         switch (previous) {
             case PENDING -> tx.changeStatus(TransactionStatus.SUCCESS, now);
@@ -95,25 +138,25 @@ public class BankCallbackProcessor {
                 return CallbackOutcome.IGNORED;   // already SUCCESS
             }
         }
-        recordChange(tx, previous, now);
+        recordChange(tx, previous, now, source);
         Instant occurredAt = event.acquirerTimestamp() != null ? event.acquirerTimestamp() : now;
         webhookOutbox.enqueue(tx, event.globalTransactionId(), occurredAt);
         return CallbackOutcome.APPLIED;
     }
 
-    private CallbackOutcome settle(PspTransaction tx, TransactionStatus target, Instant now) {
+    private CallbackOutcome settle(PspTransaction tx, TransactionStatus target, Instant now, StatusChangeSource source) {
         if (tx.getStatus() != TransactionStatus.PENDING) {
             return CallbackOutcome.IGNORED;
         }
         TransactionStatus previous = tx.getStatus();
         tx.changeStatus(target, now);
-        recordChange(tx, previous, now);
+        recordChange(tx, previous, now, source);
         webhookOutbox.enqueue(tx, null, now);
         return CallbackOutcome.APPLIED;
     }
 
-    private void recordChange(PspTransaction tx, TransactionStatus previous, Instant now) {
+    private void recordChange(PspTransaction tx, TransactionStatus previous, Instant now, StatusChangeSource source) {
         historyRepository.save(new TransactionStatusHistory(
-                tx.getId(), previous, tx.getStatus(), StatusChangeSource.BANK_CALLBACK, now));
+                tx.getId(), previous, tx.getStatus(), source, now));
     }
 }

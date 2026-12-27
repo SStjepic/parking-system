@@ -68,7 +68,7 @@ public class PaymentPageService {
                 status == TransactionStatus.CREATED ? availableMethods(tx.getMerchantId()) : List.of();
 
         return new PaymentPageResponse(merchantName, mapper.formatAmount(tx), tx.getCurrency(),
-                status, tx.getExpiresAt(), methods);
+                status, tx.getExpiresAt(), methods, tx.getPaymentMethod());
     }
 
     // Deliberately NOT @Transactional: the bank call must never hold a database connection or a row lock.

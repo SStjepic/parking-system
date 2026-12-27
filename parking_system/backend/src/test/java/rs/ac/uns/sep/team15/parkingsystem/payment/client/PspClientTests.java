@@ -60,6 +60,28 @@ class PspClientTests {
     }
 
     @Test
+    void readsMerchantStatusWithBearerKey() {
+        server.expect(requestTo(URL + "/" + ORDER))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer " + KEY))
+                .andRespond(withSuccess("""
+                        {"merchantOrderId":"%s","pspTransactionId":"psp-1","status":"SUCCESS",
+                         "amount":300.00,"currency":"RSD","occurredAt":"%s"}
+                        """.formatted(ORDER, CREATED_AT), MediaType.APPLICATION_JSON));
+
+        var snapshot = client.status(ORDER).orElseThrow();
+        assertThat(snapshot.status()).isEqualTo(PspTransactionStatus.SUCCESS);
+        assertThat(snapshot.occurredAt()).isEqualTo(CREATED_AT);
+    }
+
+    @Test
+    void doesNotTurnMissingMerchantStatusIntoPaymentFailure() {
+        server.expect(requestTo(URL + "/" + ORDER)).andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+        assertThat(client.status(ORDER)).isEmpty();
+    }
+
+    @Test
     void sendsBearerKeyAndExactlyFourFields() {
         server.expect(requestTo(URL))
                 .andExpect(method(HttpMethod.POST))

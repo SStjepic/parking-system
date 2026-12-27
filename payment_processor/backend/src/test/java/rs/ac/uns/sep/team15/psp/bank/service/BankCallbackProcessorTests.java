@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import rs.ac.uns.sep.team15.psp.bank.dto.BankCallbackPayload;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankStatusSnapshot;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;
 import rs.ac.uns.sep.team15.psp.bank.model.BankCallbackEvent;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
@@ -125,6 +126,40 @@ class BankCallbackProcessorTests {
         assertThat(fixture.savedHistory().getNewStatus()).isEqualTo(TransactionStatus.FAILED);
         verify(fixture.outbox).enqueue(fixture.transaction, null, NOW);
         assertThat(fixture.savedEvent().getOutcome()).isEqualTo(CallbackOutcome.APPLIED);
+    }
+
+    @Test
+    void statusQueryAndLateCallbackShareOneTransitionAndOneNotification() {
+        Fixture fixture = new Fixture(TransactionStatus.PENDING);
+        when(fixture.payments.findByTransactionId(TRANSACTION_ID)).thenReturn(Optional.of(fixture.payment));
+        var snapshot = new BankStatusSnapshot("merchant", STAN, PSP_TIMESTAMP,
+                BankPaymentStatus.RESERVED, "bank-reference", ACQUIRER_TIMESTAMP, AMOUNT, "USD", null, null);
+
+        fixture.processor.reconcile(snapshot);
+        fixture.processor.process(fixture.event("reserve-event", BankPaymentStatus.RESERVED));
+        fixture.processor.reconcile(snapshot);
+
+        assertThat(fixture.transaction.getStatus()).isEqualTo(TransactionStatus.SUCCESS);
+        assertThat(fixture.savedHistory().getSource()).isEqualTo(StatusChangeSource.BANK_STATUS_QUERY);
+        verify(fixture.outbox).enqueue(fixture.transaction, "bank-reference", ACQUIRER_TIMESTAMP);
+        assertThat(fixture.savedEvent().getOutcome()).isEqualTo(CallbackOutcome.IGNORED);
+    }
+
+    @Test
+    void onlyExpiresAnUnissuedFormAfterThePspDeadline() {
+        Fixture fixture = new Fixture(TransactionStatus.PENDING);
+        fixture.processor.expireUnissuedForm(TRANSACTION_ID);
+        assertThat(fixture.transaction.getStatus()).isEqualTo(TransactionStatus.PENDING);
+
+        ReflectionTestUtils.setField(fixture.transaction, "expiresAt", NOW);
+        when(fixture.payments.findByTransactionId(TRANSACTION_ID)).thenReturn(Optional.of(fixture.payment));
+        when(fixture.payment.hasPaymentForm()).thenReturn(true, false);
+        fixture.processor.expireUnissuedForm(TRANSACTION_ID);
+        assertThat(fixture.transaction.getStatus()).isEqualTo(TransactionStatus.PENDING);
+
+        fixture.processor.expireUnissuedForm(TRANSACTION_ID);
+        assertThat(fixture.transaction.getStatus()).isEqualTo(TransactionStatus.EXPIRED);
+        verify(fixture.outbox).enqueue(fixture.transaction, null, NOW);
     }
 
     private static final class Fixture {

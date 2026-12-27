@@ -2,7 +2,7 @@
 
 - **Provider:** PSP
 - **Consumer(s):** Parking (any PSP client integrates the same way)
-- **Status:** Implemented for transaction initialization and public payment status/selection. Status query and refunds remain pending.
+- **Status:** Implemented for transaction initialization, merchant status query and public payment status/selection. Refunds remain pending.
 - **Owners:** PSP: student 1 (confirm); Parking: student 3
 - **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 
@@ -12,7 +12,7 @@
 2. Parking sends the buyer's browser to the returned `paymentUrl`, where the buyer chooses a payment method.
 3. The PSP reports the final status to parking by a signed webhook, and sends the browser back to parking's return URLs. Both are in [PSP → Parking](psp-parking.md).
 
-This document defines the transaction statuses and conventions that both contracts use. The status query (spec special cases 2 and 5) and refunds are not specified yet (see [open questions](../open-questions.md)). Once agreed, they will be added here.
+This document defines the transaction statuses and conventions that both contracts use. The merchant status query supports spec special cases 2 and 5. The refund contract remains open.
 
 ## Responsibilities
 
@@ -167,3 +167,16 @@ Content-Type: application/json
 
 {"pspTransactionId":"9b1e4f2a-7c3d-4e5f-8a6b-1c2d3e4f5a6b","merchantOrderId":"3f2c9a6e-8d1b-4c3e-9f4a-2b7d5e1c0a9f","status":"CREATED","amount":"300.00","currency":"RSD","paymentUrl":"http://localhost:5173/pay/Qm9Zr6kX0sT1uV2wY3zA4bC5dE6fG7hI8jK9lM0nO1p","expiresAt":"2026-12-05T12:15:00Z"}
 ```
+
+## Get order payment status
+
+`GET /api/merchant/transactions/{merchantOrderId}` uses the same Bearer API key as initialization.
+Only the owning merchant can read the transaction. Unknown or foreign orders return 404.
+Successful reads return 200 with `merchantOrderId`, `pspTransactionId`, `status`, `amount`
+(JSON decimal), `currency` and `occurredAt` (ISO instant). For bank success it is the bank's
+reservation time when supplied, otherwise the PSP's recorded transition time. The amount is
+in the order's original currency. The response is no-store.
+
+Parking periodically queries open orders and applies final results through the same locked
+lifecycle used by webhooks. Missing, unavailable and nonfinal responses leave the order open
+for retry, subject to the existing abandoned CREATED order policy. Redirects only display state.

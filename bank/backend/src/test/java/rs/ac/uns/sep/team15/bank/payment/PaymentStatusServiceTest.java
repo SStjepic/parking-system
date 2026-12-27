@@ -136,6 +136,7 @@ class PaymentStatusServiceTest {
 
         assertEquals("EXPIRED", response.status());
         assertEquals("FORM_EXPIRED", response.failureReason());
+        assertEquals("CREATED", response.persistedStatus());
         assertEquals(BankTransactionStatus.CREATED,
                 transactions.findByPaymentId(payment.paymentId()).orElseThrow().getStatus());
     }

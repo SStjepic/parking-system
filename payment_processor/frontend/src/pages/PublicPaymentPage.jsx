@@ -122,9 +122,9 @@ export function PublicPaymentPage({ token }) {
     };
   }, [token, paymentStatus]);
 
-  async function submitMethod(event) {
+  async function submitMethod(event, method = selectedMethod) {
     event.preventDefault();
-    if (!selectedMethod) return;
+    if (!method || submitting) return;
 
     setSubmitting(true);
     setSubmitError(null);
@@ -132,10 +132,10 @@ export function PublicPaymentPage({ token }) {
     try {
       const response = await publicPaymentApi(token, "/select-method", {
         method: "POST",
-        body: { method: selectedMethod },
+        body: { method },
       });
-      setSelectedMethod(response.method ?? selectedMethod);
-      setPage((current) => current && ({ ...current, status: response.status, methods: [] }));
+      setSelectedMethod(response.method ?? method);
+      setPage((current) => current && ({ ...current, status: response.status, methods: [], selectedMethod: response.method ?? method }));
       setStatusInfo(null);
       const redirectUrl = safeHttpUrl(response.redirectUrl);
       setNextPaymentUrl(redirectUrl);
@@ -264,6 +264,13 @@ export function PublicPaymentPage({ token }) {
               )}
 
               {submitError && !canChooseMethod && <p role="alert" className="mt-4 text-sm text-rose-700">{submitError}</p>}
+              {currentStatus === "PENDING" && page.selectedMethod && (
+                <button type="button" disabled={submitting}
+                  onClick={(event) => submitMethod(event, page.selectedMethod)}
+                  className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                  Continue existing payment
+                </button>
+              )}
               {statusError && <p role="status" className="mt-4 text-sm text-amber-800">{statusError}</p>}
 
               {nextPaymentUrl && (
@@ -297,7 +304,7 @@ export function PublicPaymentPage({ token }) {
             )}
             <div className="mt-6 flex items-start gap-2.5 text-xs leading-5 text-slate-500">
               <LockIcon />
-              <p>Your payment request is linked to a private, one-time payment token. Keep this page open until the status updates.</p>
+              <p>Your payment request is linked to a private, one-time payment token. You can reopen this page to check your payment.</p>
             </div>
           </aside>
         </div>

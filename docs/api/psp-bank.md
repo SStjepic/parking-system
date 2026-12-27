@@ -141,3 +141,9 @@ Response:
   "exchangeRate": "1.00000000"
 }
 ```
+### Status used for reconciliation
+
+The signed status response includes `persistedStatus` in addition to `status`.
+The display status can report an expired form before the bank has finalized it.
+The PSP applies only persisted `RESERVED`, `FAILED` or `EXPIRED` through the
+existing bank result processor. Status queries sign the exact path and query sent.

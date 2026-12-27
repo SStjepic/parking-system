@@ -5,5 +5,6 @@ public enum StatusChangeSource {
     MERCHANT_INIT,
     METHOD_SELECTED,
     BANK_INIT_REJECTED,
+    BANK_STATUS_QUERY,
     BANK_CALLBACK
 }

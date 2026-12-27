@@ -4,6 +4,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Optional;
+
+import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspStatusResponse;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -71,6 +74,37 @@ public class PspClient {
             throw new InternalServerErrorException("Unreadable PSP response for order " + orderId, e);
         }
         return check(response, orderId, amount);
+    }
+
+    public Optional<PspStatusResponse> status(UUID merchantOrderId) {
+        if (apiKey.isBlank()) {
+            throw new InternalServerErrorException("PSP_API_KEY is not set");
+        }
+        try {
+            PspStatusResponse response = restClient.get()
+                    .uri("/api/merchant/transactions/{id}", merchantOrderId)
+                    .headers(headers -> headers.setBearerAuth(apiKey))
+                    .accept(MediaType.APPLICATION_JSON)
+                    .exchange((req, res) -> {
+                        int status = res.getStatusCode().value();
+                        if (status == 404) return null;
+                        if (status != 200) {
+                            throw new ServiceUnavailableException("PSP status answered " + status);
+                        }
+                        PspStatusResponse snapshot = res.bodyTo(PspStatusResponse.class);
+                        if (snapshot == null || !merchantOrderId.toString().equals(snapshot.merchantOrderId())
+                                || snapshot.status() == null || snapshot.occurredAt() == null
+                                || snapshot.pspTransactionId() == null || snapshot.pspTransactionId().isBlank()
+                                || snapshot.pspTransactionId().length() > 64
+                                || snapshot.amount() == null || snapshot.currency() == null) {
+                            throw broken(merchantOrderId.toString(), "invalid status response");
+                        }
+                        return snapshot;
+                    });
+            return Optional.ofNullable(response);
+        } catch (RestClientException e) {
+            throw new ServiceUnavailableException("PSP status unavailable for order " + merchantOrderId, e);
+        }
     }
 
     private static PspTransaction check(PspInitResponse response, String orderId, Money amount) {

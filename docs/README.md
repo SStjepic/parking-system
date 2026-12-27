@@ -94,6 +94,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
 - [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
 - [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Proposed)
+- [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
 
 ### API contracts
 

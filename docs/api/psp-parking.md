@@ -9,7 +9,7 @@
 ## Flow
 
 1. Parking initializes a transaction and sends the buyer to the PSP ([Parking → PSP](parking-psp.md)).
-2. When the transaction reaches a final status, the PSP notifies parking by a signed webhook. The webhook is the only source of truth for parking.
+2. When the transaction reaches a final status, the PSP notifies parking by a signed webhook. Parking also reads the authenticated merchant status API to recover missing notifications.
 3. Once the buyer's payment ends, the PSP sends the browser back to parking's return page for the outcome. This is for display only.
 
 Conventions (JSON, times, money, errors, changes) and the transaction statuses are defined in [Parking → PSP](parking-psp.md#common-conventions). This version covers the payment outcome only. Refund outcome events will be added with the refund contract (see [open questions](../open-questions.md)).
@@ -31,7 +31,7 @@ Parking:
 4. Check `amount` and `currency` against the stored order. Check `pspTransactionId` too once parking has stored it (it hasn't if the init response was lost).
 5. Apply the status per [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md), and give the same end state whatever order events arrive in.
 6. Serve the return pages. They show the order's state as stored by parking, loaded through an endpoint scoped to the logged-in user. The query parameter and the URL the buyer landed on are never trusted as a status.
-7. Activate a session only on a verified `SUCCESS` webhook (later also on the status query), never on a redirect.
+7. Activate a session only on a verified `SUCCESS` from a webhook or authenticated merchant status query.
 
 ## Configuration exchanged once per client
 
