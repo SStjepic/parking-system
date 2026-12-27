@@ -16,7 +16,7 @@ merchant payment APIs and dashboard data remain backend work.
 ## Flow
 
 1. A logged-in `SUPER_ADMIN` opens the merchant administration page.
-2. The admin submits the merchant name and contact email to
+2. The admin submits the merchant name, tax ID (PIB) and contact email to
    `POST /api/admin/merchants`.
 3. The PSP normalizes the contact email and creates the merchant, user, encrypted
    email-outbox row, and audit event in one database transaction.
@@ -37,6 +37,8 @@ merchant payment APIs and dashboard data remain backend work.
 - Contact email is required, must have a valid email format, and is limited to
   254 characters; it is normalized to lowercase and must be unique across
   merchants and PSP users. Conflicts return 409.
+- Tax ID (PIB) is required and must be exactly 9 digits. It is sent to the bank
+  as `sellerTaxId` with every bank payment.
 - Temporary passwords are generated with 16 characters, hashed with BCrypt for
   login, and expire after 72 hours.
 - Expired temporary passwords cannot create a session or be changed. New
@@ -83,7 +85,7 @@ address and `PSP_SMTP_PASSWORD` to its Google App Password. Gmail uses
 stable across restarts; never commit it or the `.env` file. SMTP is not part of
 the backend health check; delivery failures are retried by the outbox worker.
 
-Sign in as a PSP `SUPER_ADMIN` and submit a merchant name and email at
+Sign in as a PSP `SUPER_ADMIN` and submit a merchant name, PIB and email at
 http://localhost:5173. Check the recipient mailbox for the invitation email.
 
 ## Tests

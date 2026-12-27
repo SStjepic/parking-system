@@ -7,6 +7,7 @@ export function HomePage({ email, role, onLogout }) {
   const [error, setError] = useState(null);
   const [merchantName, setMerchantName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [taxId, setTaxId] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -31,10 +32,12 @@ export function HomePage({ email, role, onLogout }) {
         body: {
           name: merchantName.trim(),
           email: contactEmail.trim(),
+          taxId: taxId.trim(),
         },
       });
       setMerchantName("");
       setContactEmail("");
+      setTaxId("");
       setNotice({
         type: "success",
         title: "Merchant account created",
@@ -69,7 +72,7 @@ export function HomePage({ email, role, onLogout }) {
               <p className="text-sm font-semibold text-indigo-700">Administration / Merchants</p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Merchant accounts</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                Start onboarding a business to the PSP platform by providing its name and a contact email.
+                Start onboarding a business to the PSP platform by providing its name, tax ID (PIB) and a contact email.
               </p>
             </div>
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
@@ -109,6 +112,20 @@ export function HomePage({ email, role, onLogout }) {
                   onChange={(event) => setContactEmail(event.target.value)}
                   error={fieldErrors.email}
                   maxLength={254}
+                  required
+                />
+                <FormField
+                  label="Tax ID (PIB)"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="9 digits"
+                  value={taxId}
+                  onChange={(event) => setTaxId(event.target.value)}
+                  error={fieldErrors.taxId}
+                  pattern="\d{9}"
+                  title="PIB must have 9 digits"
+                  maxLength={9}
                   required
                 />
               </div>
