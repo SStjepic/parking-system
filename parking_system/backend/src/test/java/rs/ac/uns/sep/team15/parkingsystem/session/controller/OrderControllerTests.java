@@ -99,7 +99,7 @@ class OrderControllerTests {
                 .andExpect(jsonPath("$.paidAt").value(nullValue()))
                 .andExpect(jsonPath("$.session.status").value("PENDING_PAYMENT"))
                 .andExpect(jsonPath("$.session.startTime").value(nullValue()))
-                .andExpect(jsonPath("$.session.zoneName").value("Green zone"))
+                .andExpect(jsonPath("$.session.zoneName").value("Zelena zona"))
                 .andExpect(jsonPath("$.pspTransactionId").doesNotExist());
     }
 
@@ -172,7 +172,7 @@ class OrderControllerTests {
                 .andExpect(jsonPath("$.items[0].paidAt").value(nullValue()))
                 .andExpect(jsonPath("$.items[0].pspTransactionId").value("psp-" + third))
                 .andExpect(jsonPath("$.items[0].sessionId").value(sessionId.toString()))
-                .andExpect(jsonPath("$.items[0].zoneName").value("Green zone"))
+                .andExpect(jsonPath("$.items[0].zoneName").value("Zelena zona"))
                 .andExpect(jsonPath("$.items[0].licensePlate").value(plate))
                 .andExpect(jsonPath("$.items[1].status").value("FAILED"));
         mvc.perform(get("/api/orders").param("size", "2").param("page", "1").with(alice.login()))

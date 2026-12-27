@@ -20,5 +20,5 @@ export function Countdown({ endTime, onEnd }) {
   }, [end, onEnd]);
 
   const left = end - now;
-  return <span className="font-mono tabular-nums">{left > 0 ? formatCountdown(left) : "Ended"}</span>;
+  return <span className="font-mono tabular-nums">{left > 0 ? formatCountdown(left) : "Isteklo"}</span>;
 }

@@ -32,7 +32,7 @@ class ZoneSeedTests {
     void seedHasFourActiveZones() {
         assertThat(zones.findByActiveTrueOrderByName())
                 .extracting(ParkingZone::getName)
-                .containsExactly("Garage Centar", "Green zone", "Red zone", "Yellow zone");
+                .containsExactly("Crvena zona", "Garaža Centar", "Zelena zona", "Žuta zona");
     }
 
     @Test

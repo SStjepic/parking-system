@@ -57,7 +57,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, onConfirm, o
             disabled={busy}
             className="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-50"
           >
-            Cancel
+            Otkaži
           </button>
           <button
             type="button"

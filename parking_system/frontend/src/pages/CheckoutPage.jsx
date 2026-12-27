@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client.js";
-import { formatMoney, formatTime } from "../format.js";
+import { formatHourCount, formatMoney, formatTime } from "../format.js";
 
 const SELECT_CLASS = "mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2";
 
 // Shown when checkout returns no paymentUrl: the order already left the "waiting for the PSP" state.
 function outcome(orderStatus) {
-  if (orderStatus === "PAID") return { text: "This parking is already paid.", home: true };
-  if (orderStatus === "PENDING_PAYMENT") return { text: "Your payment is being processed. Check back shortly." };
-  return { text: "This payment attempt has ended. Start over to try again.", startOver: true };
+  if (orderStatus === "PAID") return { text: "Ovaj parking je već plaćen.", home: true };
+  if (orderStatus === "PENDING_PAYMENT") return { text: "Plaćanje se obrađuje. Proverite ponovo uskoro." };
+  return { text: "Ovaj pokušaj plaćanja je završen. Počnite ispočetka da biste pokušali ponovo.", startOver: true };
 }
 
 export function CheckoutPage() {
@@ -87,21 +87,21 @@ export function CheckoutPage() {
       if (error.status === 409 && error.body?.price) {
         // Nothing was created, so the same key is reused when the user confirms the new price.
         setQuote({ ...currentQuote, price: error.body.price });
-        setNotice({ text: `The price changed to ${formatMoney(error.body.price)}. Check it and pay again.` });
+        setNotice({ text: `Cena je promenjena na ${formatMoney(error.body.price)}. Proverite je i ponovo platite.` });
       } else if (error.status === 503) {
-        setNotice({ text: "Payment service unavailable, try again." });
+        setNotice({ text: "Servis za plaćanje nije dostupan, pokušajte ponovo." });
       } else if ([400, 404, 409].includes(error.status)) {
         setNotice({ text: error.message });
       } else {
-        setNotice({ text: "Something went wrong. Try again." });
+        setNotice({ text: "Nešto nije u redu. Pokušajte ponovo." });
       }
     }
     setSubmitting(false);
   }
 
   if (loadError) return <p className="text-sm text-red-600">{loadError}</p>;
-  if (zones === null || vehicles === null) return <p className="text-slate-600">Loading…</p>;
-  if (zones.length === 0) return <p className="text-slate-600">No zones are available.</p>;
+  if (zones === null || vehicles === null) return <p className="text-slate-600">Učitavanje…</p>;
+  if (zones.length === 0) return <p className="text-slate-600">Nema dostupnih zona.</p>;
 
   const tariff = zone?.tariffs.find((t) => t.id === currentQuote?.tariffId);
   const hourOptions = [];
@@ -111,31 +111,31 @@ export function CheckoutPage() {
   return (
     <section className="max-w-lg space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Park</h1>
-        <p className="mt-1 text-sm text-slate-600">Parking starts when the payment is confirmed.</p>
+        <h1 className="text-2xl font-semibold">Parkiranje</h1>
+        <p className="mt-1 text-sm text-slate-600">Parking počinje kada se plaćanje potvrdi.</p>
       </div>
 
       {vehicles.length === 0 ? (
         <p className="text-slate-600">
-          You need a vehicle first.{" "}
+          Prvo morate dodati vozilo.{" "}
           <Link to="/vehicles" className="underline">
-            Add a vehicle
+            Dodaj vozilo
           </Link>
         </p>
       ) : (
         <div className="space-y-4 rounded bg-white p-4 shadow">
           <label className="block text-sm">
-            Zone
+            Zona
             <select className={SELECT_CLASS} value={zoneId} onChange={(e) => change("zoneId", e.target.value)}>
               {zones.map((z) => (
                 <option key={z.id} value={z.id}>
-                  {z.name} ({z.type === "LOCATION" ? "location" : "zone"})
+                  {z.name} ({z.type === "LOCATION" ? "lokacija" : "zona"})
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm">
-            Vehicle
+            Vozilo
             <select className={SELECT_CLASS} value={vehicleId} onChange={(e) => change("vehicleId", e.target.value)}>
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -146,7 +146,7 @@ export function CheckoutPage() {
             </select>
           </label>
           <label className="block text-sm">
-            Duration
+            Trajanje
             <select
               className={SELECT_CLASS}
               value={hours}
@@ -154,22 +154,22 @@ export function CheckoutPage() {
             >
               {hourOptions.map((h) => (
                 <option key={h} value={h}>
-                  {h === 1 ? "1 hour" : `${h} hours`}
+                  {formatHourCount(h)}
                 </option>
               ))}
             </select>
           </label>
 
           <div className="text-sm" aria-live="polite">
-            {!currentQuote && <p className="text-slate-600">Calculating price…</p>}
+            {!currentQuote && <p className="text-slate-600">Računanje cene…</p>}
             {currentQuote?.error && <p className="text-red-600">{currentQuote.error}</p>}
             {currentQuote?.price && (
               <p>
-                Price: <span className="text-lg font-semibold">{formatMoney(currentQuote.price)}</span>
+                Cena: <span className="text-lg font-semibold">{formatMoney(currentQuote.price)}</span>
                 {tariff && (
                   <span className="block text-slate-600">
-                    Tariff {formatTime(tariff.timeFrom)}–{formatTime(tariff.timeTo)},{" "}
-                    {formatMoney(tariff.pricePerHour)} per hour, for the whole stay
+                    Tarifa {formatTime(tariff.timeFrom)}–{formatTime(tariff.timeTo)},{" "}
+                    {formatMoney(tariff.pricePerHour)} po satu, za ceo boravak
                   </span>
                 )}
               </p>
@@ -181,7 +181,7 @@ export function CheckoutPage() {
               <p>{notice.text}</p>
               {notice.home && (
                 <Link to="/" className="underline">
-                  Back to home
+                  Nazad na početnu
                 </Link>
               )}
               {notice.startOver && (
@@ -190,7 +190,7 @@ export function CheckoutPage() {
                   onClick={startOver}
                   className="rounded border border-slate-300 px-3 py-1 hover:bg-slate-100"
                 >
-                  Start over
+                  Počni ispočetka
                 </button>
               )}
             </div>
@@ -202,7 +202,7 @@ export function CheckoutPage() {
             disabled={!canPay}
             className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
           >
-            {submitting ? "Starting payment…" : "Pay"}
+            {submitting ? "Pokretanje plaćanja…" : "Plati"}
           </button>
         </div>
       )}

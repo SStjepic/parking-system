@@ -1,11 +1,11 @@
 const DAY_LABELS = {
-  MONDAY: "Mon",
-  TUESDAY: "Tue",
-  WEDNESDAY: "Wed",
-  THURSDAY: "Thu",
-  FRIDAY: "Fri",
-  SATURDAY: "Sat",
-  SUNDAY: "Sun",
+  MONDAY: "Pon",
+  TUESDAY: "Uto",
+  WEDNESDAY: "Sre",
+  THURSDAY: "Čet",
+  FRIDAY: "Pet",
+  SATURDAY: "Sub",
+  SUNDAY: "Ned",
 };
 const DAY_ORDER = Object.keys(DAY_LABELS);
 
@@ -27,7 +27,7 @@ export function formatTime(localTime) {
 }
 
 export function formatDays(days) {
-  if (days.length === 7) return "Every day";
+  if (days.length === 7) return "Svaki dan";
   const indexes = days.map((day) => DAY_ORDER.indexOf(day));
   const contiguous = indexes.every((index, i) => i === 0 || index === indexes[i - 1] + 1);
   if (contiguous && days.length >= 3) return `${DAY_LABELS[days[0]]}–${DAY_LABELS[days.at(-1)]}`;
@@ -38,6 +38,15 @@ export function formatHours(minMinutes, maxMinutes) {
   const min = minMinutes / 60;
   const max = maxMinutes / 60;
   return min === max ? `${min} h` : `${min}–${max} h`;
+}
+
+// Serbian plural: 1, 21 sat; 2–4, 22–24 sata; 5–20 sati.
+export function formatHourCount(hours) {
+  const lastTwo = hours % 100;
+  const last = hours % 10;
+  if (last === 1 && lastTwo !== 11) return `${hours} sat`;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${hours} sata`;
+  return `${hours} sati`;
 }
 
 const INSTANT_FORMAT = new Intl.DateTimeFormat("sr-RS", {
@@ -53,21 +62,21 @@ export function formatInstant(iso) {
 
 // Users see outcomes, not internal states.
 const SESSION_STATUS_LABELS = {
-  ACTIVE: "Active",
-  EXPIRED: "Ended",
-  CANCELLED: "Not started",
-  PENDING_PAYMENT: "Awaiting payment",
+  ACTIVE: "Aktivan",
+  EXPIRED: "Završen",
+  CANCELLED: "Nije započet",
+  PENDING_PAYMENT: "Čeka plaćanje",
 };
 const ORDER_STATUS_LABELS = {
-  CREATED: "Processing",
-  PENDING_PAYMENT: "Processing",
-  PAID: "Paid",
-  FAILED: "Failed",
-  CANCELLED: "Not completed",
-  REFUND_PENDING: "Refund pending",
-  REFUNDED: "Refunded",
+  CREATED: "U obradi",
+  PENDING_PAYMENT: "U obradi",
+  PAID: "Plaćeno",
+  FAILED: "Neuspešno",
+  CANCELLED: "Nije završeno",
+  REFUND_PENDING: "Povraćaj u toku",
+  REFUNDED: "Vraćeno",
 };
-const ORDER_TYPE_LABELS = { INITIAL: "Parking", EXTENSION: "Extension" };
+const ORDER_TYPE_LABELS = { INITIAL: "Parking", EXTENSION: "Produženje" };
 
 export const sessionStatusLabel = (status) => SESSION_STATUS_LABELS[status] ?? status;
 export const orderStatusLabel = (status) => ORDER_STATUS_LABELS[status] ?? status;

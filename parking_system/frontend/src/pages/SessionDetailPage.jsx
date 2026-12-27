@@ -21,7 +21,7 @@ export function SessionDetailPage() {
         setError(null);
       },
       (e) => {
-        if (active) setError([400, 404].includes(e.status) ? "Session not found." : e.message);
+        if (active) setError([400, 404].includes(e.status) ? "Parking nije pronađen." : e.message);
       },
     );
     return () => {
@@ -31,7 +31,7 @@ export function SessionDetailPage() {
 
   let body;
   if (error) body = <p className="text-red-600">{error}</p>;
-  else if (!session) body = <p className="text-slate-600">Loading…</p>;
+  else if (!session) body = <p className="text-slate-600">Učitavanje…</p>;
   else {
     body = (
       <>
@@ -44,25 +44,25 @@ export function SessionDetailPage() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-slate-600">Status</dt>
             <dd>{sessionStatusLabel(session.status)}</dd>
-            <dt className="text-slate-600">Zone</dt>
+            <dt className="text-slate-600">Zona</dt>
             <dd>
               {session.zoneName}
               {session.zoneAddress && <span className="text-slate-600">, {session.zoneAddress}</span>}
             </dd>
-            <dt className="text-slate-600">Vehicle</dt>
+            <dt className="text-slate-600">Vozilo</dt>
             <dd>{session.licensePlate}</dd>
             {session.startTime && (
               <>
-                <dt className="text-slate-600">From</dt>
+                <dt className="text-slate-600">Od</dt>
                 <dd>{formatInstant(session.startTime)}</dd>
-                <dt className="text-slate-600">Until</dt>
+                <dt className="text-slate-600">Do</dt>
                 <dd>{formatInstant(session.endTime)}</dd>
               </>
             )}
           </dl>
         </div>
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold">Payments</h2>
+          <h2 className="text-lg font-semibold">Plaćanja</h2>
           <PaymentsTable payments={session.orders} showSession={false} />
         </div>
       </>
@@ -74,7 +74,7 @@ export function SessionDetailPage() {
       <h1 className="text-2xl font-semibold">Parking</h1>
       {body}
       <Link to="/history" className="inline-block text-sm underline">
-        History
+        Istorija
       </Link>
     </section>
   );

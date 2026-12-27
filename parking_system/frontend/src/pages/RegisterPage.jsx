@@ -6,15 +6,15 @@ export function RegisterPage() {
   const { register } = useAuth();
   return (
     <AuthForm
-      title="Register"
-      submitLabel="Create account"
+      title="Registracija"
+      submitLabel="Napravi nalog"
       onSubmit={register}
-      passwordHint="At least 8 characters."
+      passwordHint="Najmanje 8 karaktera."
       footer={
         <>
-          Already registered?{" "}
+          Već imate nalog?{" "}
           <Link to="/login" className="underline">
-            Log in
+            Prijavite se
           </Link>
         </>
       }

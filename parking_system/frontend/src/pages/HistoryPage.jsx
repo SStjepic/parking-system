@@ -35,24 +35,24 @@ export function HistoryPage() {
   return (
     <section className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">History</h1>
-        <p className="mt-1 text-sm text-slate-600">All times are Belgrade time.</p>
+        <h1 className="text-2xl font-semibold">Istorija</h1>
+        <p className="mt-1 text-sm text-slate-600">Sva vremena su po beogradskom vremenu.</p>
       </div>
 
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Parking</h2>
         {sessions.error && <p className="text-sm text-red-600">{sessions.error}</p>}
-        {!sessions.data && !sessions.error && <p className="text-slate-600">Loading…</p>}
-        {sessions.data?.items.length === 0 && <p className="text-slate-600">No past parking.</p>}
+        {!sessions.data && !sessions.error && <p className="text-slate-600">Učitavanje…</p>}
+        {sessions.data?.items.length === 0 && <p className="text-slate-600">Nema prethodnih parkiranja.</p>}
         {sessions.data?.items.length > 0 && (
           <div className="overflow-x-auto rounded bg-white shadow">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-slate-600">
-                  <th className="px-3 py-2 font-normal">Zone</th>
-                  <th className="px-3 py-2 font-normal">Vehicle</th>
-                  <th className="px-3 py-2 font-normal">From</th>
-                  <th className="px-3 py-2 font-normal">Until</th>
+                  <th className="px-3 py-2 font-normal">Zona</th>
+                  <th className="px-3 py-2 font-normal">Vozilo</th>
+                  <th className="px-3 py-2 font-normal">Od</th>
+                  <th className="px-3 py-2 font-normal">Do</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
@@ -65,7 +65,7 @@ export function HistoryPage() {
                     <td className="px-3 py-2 whitespace-nowrap">{formatInstant(session.endTime)}</td>
                     <td className="px-3 py-2 text-right">
                       <Link to={`/sessions/${session.id}`} className="underline">
-                        Details
+                        Detalji
                       </Link>
                     </td>
                   </tr>
@@ -80,10 +80,10 @@ export function HistoryPage() {
       </div>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Payments</h2>
+        <h2 className="text-lg font-semibold">Plaćanja</h2>
         {payments.error && <p className="text-sm text-red-600">{payments.error}</p>}
-        {!payments.data && !payments.error && <p className="text-slate-600">Loading…</p>}
-        {payments.data?.items.length === 0 && <p className="text-slate-600">No payments yet.</p>}
+        {!payments.data && !payments.error && <p className="text-slate-600">Učitavanje…</p>}
+        {payments.data?.items.length === 0 && <p className="text-slate-600">Još nema plaćanja.</p>}
         {payments.data?.items.length > 0 && <PaymentsTable payments={payments.data.items} />}
         {payments.data && (
           <Pager page={payments.data.page} totalPages={payments.data.totalPages} onChange={setPaymentPage} />

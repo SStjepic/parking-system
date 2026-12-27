@@ -29,7 +29,7 @@ export function AuthForm({ title, submitLabel, onSubmit, footer, passwordHint })
         <h1 className="text-xl font-semibold">{title}</h1>
         {message && <p className="text-sm text-red-600">{message}</p>}
         <FormField
-          label="Email"
+          label="E-pošta"
           type="email"
           autoComplete="email"
           value={email}
@@ -38,7 +38,7 @@ export function AuthForm({ title, submitLabel, onSubmit, footer, passwordHint })
           required
         />
         <FormField
-          label="Password"
+          label="Lozinka"
           type="password"
           autoComplete={passwordHint ? "new-password" : "current-password"}
           value={password}

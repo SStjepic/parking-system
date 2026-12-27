@@ -89,7 +89,7 @@ class SessionControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(contains(sooner.toString(), later.toString())))
                 .andExpect(jsonPath("$[1].status").value("ACTIVE"))
-                .andExpect(jsonPath("$[1].zoneName").value("Green zone"))
+                .andExpect(jsonPath("$[1].zoneName").value("Zelena zona"))
                 .andExpect(jsonPath("$[1].licensePlate").value(plate))
                 .andExpect(jsonPath("$[1].startTime").value("2027-01-18T11:00:00Z"))
                 .andExpect(jsonPath("$[1].endTime").value("2027-01-18T14:00:00Z"));
@@ -188,7 +188,7 @@ class SessionControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.zoneName").value("Green zone"))
+                .andExpect(jsonPath("$.zoneName").value("Zelena zona"))
                 .andExpect(jsonPath("$.zoneAddress").value(nullValue()))
                 .andExpect(jsonPath("$.licensePlate").value(plate))
                 .andExpect(jsonPath("$.startTime").value("2027-01-18T11:00:00Z"))

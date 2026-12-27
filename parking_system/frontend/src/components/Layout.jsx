@@ -20,19 +20,19 @@ export function Layout() {
       <header className="border-b border-slate-200 bg-white">
         <nav className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-3">
           <Link to="/" className="font-semibold">
-            Parking system
+            Parking sistem
           </Link>
           <NavLink to="/checkout" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
-            Park
+            Parkiranje
           </NavLink>
           <NavLink to="/zones" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
-            Zones
+            Zone
           </NavLink>
           <NavLink to="/vehicles" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
-            Vehicles
+            Vozila
           </NavLink>
           <NavLink to="/history" className="text-sm text-slate-700 hover:underline aria-[current=page]:font-semibold">
-            History
+            Istorija
           </NavLink>
           <span className="ml-auto text-sm text-slate-600">{user.email}</span>
           <button
@@ -40,7 +40,7 @@ export function Layout() {
             onClick={handleLogout}
             className="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100"
           >
-            Log out
+            Odjavi se
           </button>
         </nav>
         {error && <p className="mx-auto max-w-4xl px-4 pb-2 text-sm text-red-600">{error}</p>}

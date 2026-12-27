@@ -6,12 +6,12 @@ export function PaymentsTable({ payments, showSession = true }) {
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-slate-600">
-            <th className="px-3 py-2 font-normal">Created</th>
+            <th className="px-3 py-2 font-normal">Kreirano</th>
             {showSession && <th className="px-3 py-2 font-normal">Parking</th>}
-            <th className="px-3 py-2 font-normal">Type</th>
-            <th className="px-3 py-2 text-right font-normal">Amount</th>
+            <th className="px-3 py-2 font-normal">Tip</th>
+            <th className="px-3 py-2 text-right font-normal">Iznos</th>
             <th className="px-3 py-2 font-normal">Status</th>
-            <th className="px-3 py-2 font-normal">Transaction ID</th>
+            <th className="px-3 py-2 font-normal">ID transakcije</th>
           </tr>
         </thead>
         <tbody>

@@ -6,14 +6,14 @@ export function LoginPage() {
   const { login } = useAuth();
   return (
     <AuthForm
-      title="Log in"
-      submitLabel="Log in"
+      title="Prijava"
+      submitLabel="Prijavi se"
       onSubmit={login}
       footer={
         <>
-          No account?{" "}
+          Nemate nalog?{" "}
           <Link to="/register" className="underline">
-            Register
+            Registrujte se
           </Link>
         </>
       }

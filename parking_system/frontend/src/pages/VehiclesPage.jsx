@@ -70,14 +70,14 @@ export function VehiclesPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Vehicles</h1>
+      <h1 className="text-2xl font-semibold">Vozila</h1>
 
       <form onSubmit={handleAdd} noValidate className="space-y-4 rounded bg-white p-4 shadow">
-        <h2 className="font-semibold">Add a vehicle</h2>
+        <h2 className="font-semibold">Dodaj vozilo</h2>
         {message && <p className="text-sm text-red-600">{message}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
-            label="License plate"
+            label="Registarska oznaka"
             value={plate}
             onChange={(e) => setPlate(e.target.value)}
             error={errors.licensePlate}
@@ -85,7 +85,7 @@ export function VehiclesPage() {
             required
           />
           <FormField
-            label="Name (optional)"
+            label="Naziv (opciono)"
             value={name}
             onChange={(e) => setName(e.target.value)}
             error={errors.name}
@@ -97,12 +97,12 @@ export function VehiclesPage() {
           disabled={submitting}
           className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
         >
-          Add vehicle
+          Dodaj
         </button>
       </form>
 
       {loadError && <p className="text-sm text-red-600">{loadError}</p>}
-      {vehicles?.length === 0 && <p className="text-slate-600">You have no vehicles yet.</p>}
+      {vehicles?.length === 0 && <p className="text-slate-600">Još nemate vozila.</p>}
       {vehicles?.length > 0 && (
         <ul className="divide-y divide-slate-200 rounded bg-white shadow">
           {vehicles.map((vehicle) => (
@@ -114,7 +114,7 @@ export function VehiclesPage() {
                 onClick={() => openDelete(vehicle)}
                 className="ml-auto rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100"
               >
-                Delete
+                Obriši
               </button>
             </li>
           ))}
@@ -123,9 +123,9 @@ export function VehiclesPage() {
 
       <ConfirmDialog
         open={toDelete !== null}
-        title={toDelete ? `Delete ${toDelete.licensePlate}?` : ""}
-        message="Past parking sessions keep this vehicle, and you can add the plate again later."
-        confirmLabel="Delete"
+        title={toDelete ? `Obrisati ${toDelete.licensePlate}?` : ""}
+        message="Prethodna parkiranja zadržavaju ovo vozilo, a registarsku oznaku možete kasnije ponovo dodati."
+        confirmLabel="Obriši"
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
         busy={deleting}

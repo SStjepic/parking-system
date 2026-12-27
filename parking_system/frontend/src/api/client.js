@@ -9,7 +9,7 @@ export function setUnauthorizedHandler(handler) {
 
 export class ApiError extends Error {
   constructor(status, body) {
-    super(body?.message ?? `Request failed (${status})`);
+    super(body?.message ?? `Zahtev nije uspeo (${status})`);
     this.status = status;
     this.errors = body?.errors ?? {};
     this.body = body;

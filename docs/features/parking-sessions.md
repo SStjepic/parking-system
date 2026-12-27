@@ -74,10 +74,10 @@ Four zones in `V4__zones_and_tariffs.sql` that together exercise the rules:
 
 | Zone | Type | Hours | Charging | Extensions | Tariffs (RSD per hour) |
 | --- | --- | --- | --- | --- | --- |
-| Red zone | `ZONE` | 1 | Mon–Sat 07–21 | not allowed | Mon–Sat 07–21: 150.00 |
-| Yellow zone | `ZONE` | 1–2 | Mon–Sat 07–21 | max 1 | Mon–Sat 07–21: 120.00 |
-| Green zone | `ZONE` | 1–3 | Mon–Sat 07–21 | max 2 | Mon–Sat 07–18: 100.00, 18–21: 70.00 (tariff boundary) |
-| Garage Centar | `LOCATION` | 1–12 | every day 06–23 | max 3 | Mon–Fri 06–23: 90.00, Sat–Sun 06–23: 60.00 |
+| Crvena zona | `ZONE` | 1 | Mon–Sat 07–21 | not allowed | Mon–Sat 07–21: 150.00 |
+| Žuta zona | `ZONE` | 1–2 | Mon–Sat 07–21 | max 1 | Mon–Sat 07–21: 120.00 |
+| Zelena zona | `ZONE` | 1–3 | Mon–Sat 07–21 | max 2 | Mon–Sat 07–18: 100.00, 18–21: 70.00 (tariff boundary) |
+| Garaža Centar | `LOCATION` | 1–12 | every day 06–23 | max 3 | Mon–Fri 06–23: 90.00, Sat–Sun 06–23: 60.00 |
 
 Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed (`a0000000-…-00000000000N` for zones, `b0000000-…` for tariffs).
 

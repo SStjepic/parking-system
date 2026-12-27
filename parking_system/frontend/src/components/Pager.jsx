@@ -4,13 +4,13 @@ export function Pager({ page, totalPages, onChange }) {
   return (
     <div className="flex items-center gap-3 text-sm">
       <button type="button" className={button} disabled={page === 0} onClick={() => onChange(page - 1)}>
-        Prev
+        Prethodna
       </button>
       <span className="text-slate-600">
-        Page {page + 1} of {totalPages}
+        Stranica {page + 1} od {totalPages}
       </span>
       <button type="button" className={button} disabled={page >= totalPages - 1} onClick={() => onChange(page + 1)}>
-        Next
+        Sledeća
       </button>
     </div>
   );

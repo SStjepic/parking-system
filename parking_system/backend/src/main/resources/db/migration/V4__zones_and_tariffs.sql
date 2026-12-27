@@ -43,13 +43,13 @@ CREATE INDEX ix_tariffs_zone_id ON tariffs (zone_id);
 -- Seed zones (read-only, no administration). Tariff windows of one zone never overlap and stay in daytime (ADR 0012).
 INSERT INTO parking_zones (id, name, type, address, active, min_duration_min, max_duration_min,
                            charging_from, charging_to, charging_days, extension_allowed, max_extensions)
-VALUES ('a0000000-0000-4000-8000-000000000001', 'Red zone', 'ZONE', NULL, TRUE, 60, 60,
+VALUES ('a0000000-0000-4000-8000-000000000001', 'Crvena zona', 'ZONE', NULL, TRUE, 60, 60,
         TIME '07:00', TIME '21:00', 'MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY', FALSE, 0),
-       ('a0000000-0000-4000-8000-000000000002', 'Yellow zone', 'ZONE', NULL, TRUE, 60, 120,
+       ('a0000000-0000-4000-8000-000000000002', 'Žuta zona', 'ZONE', NULL, TRUE, 60, 120,
         TIME '07:00', TIME '21:00', 'MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY', TRUE, 1),
-       ('a0000000-0000-4000-8000-000000000003', 'Green zone', 'ZONE', NULL, TRUE, 60, 180,
+       ('a0000000-0000-4000-8000-000000000003', 'Zelena zona', 'ZONE', NULL, TRUE, 60, 180,
         TIME '07:00', TIME '21:00', 'MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY', TRUE, 2),
-       ('a0000000-0000-4000-8000-000000000004', 'Garage Centar', 'LOCATION', 'Bulevar oslobođenja 100, Novi Sad', TRUE, 60, 720,
+       ('a0000000-0000-4000-8000-000000000004', 'Garaža Centar', 'LOCATION', 'Bulevar oslobođenja 100, Novi Sad', TRUE, 60, 720,
         TIME '06:00', TIME '23:00', 'MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY,SUNDAY', TRUE, 3);
 
 INSERT INTO tariffs (id, zone_id, valid_from, valid_to, days_of_week, time_from, time_to,
