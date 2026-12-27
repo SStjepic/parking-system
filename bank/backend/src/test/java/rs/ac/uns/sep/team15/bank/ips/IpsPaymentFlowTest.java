@@ -12,9 +12,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -27,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import rs.ac.uns.sep.team15.bank.account.repository.AccountRepository;
 import rs.ac.uns.sep.team15.bank.card.model.CardBrand;
+import rs.ac.uns.sep.team15.bank.card.validation.CardInput;
 import rs.ac.uns.sep.team15.bank.callback.repository.CallbackOutboxRepository;
 import rs.ac.uns.sep.team15.bank.common.exception.*;
 import rs.ac.uns.sep.team15.bank.customer.repository.BankCustomerRepository;
@@ -35,6 +40,7 @@ import rs.ac.uns.sep.team15.bank.payment.PaymentFixtures;
 import rs.ac.uns.sep.team15.bank.payment.dto.InitPaymentRequest;
 import rs.ac.uns.sep.team15.bank.payment.model.BankTransactionStatus;
 import rs.ac.uns.sep.team15.bank.payment.repository.BankTransactionRepository;
+import rs.ac.uns.sep.team15.bank.payment.service.CardPaymentService;
 import rs.ac.uns.sep.team15.bank.payment.service.PaymentInitService;
 import rs.ac.uns.sep.team15.bank.payment.service.PaymentReversalService;
 
@@ -46,6 +52,7 @@ class IpsPaymentFlowTest {
     @Autowired PaymentFixtures fixtures;
     @Autowired PaymentInitService init;
     @Autowired IpsPaymentService ips;
+    @Autowired CardPaymentService cardPayments;
     @Autowired PaymentReversalService reversals;
     @Autowired AccountRepository accounts;
     @Autowired BankCustomerRepository customers;
@@ -211,5 +218,52 @@ class IpsPaymentFlowTest {
             assertTrue(outcomes.contains("FAILED"));
         }
         assertEquals(0, accounts.findById(payer.accountId()).orElseThrow().getReservedBalance().compareTo(new BigDecimal("100")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"150.00, 1", "250.00, 2"})
+    void cardAndIpsShareAvailableFundsAcrossSeparatePurchases(String balance, int expectedSuccesses) throws Exception {
+        String holder = "Buyer Person";
+        var buyer = fixtures.buyer(balance, holder, CardBrand.VISA);
+        var account = accounts.findById(buyer.accountId()).orElseThrow();
+        var principal = new CustomerPrincipal(account.getCustomer().getId(), CustomerTokenPhase.FULL);
+        var psp = fixtures.psp();
+        String seller = fixtures.legalEntity();
+        String cardId = init.initialize(fixtures.principal(psp), new InitPaymentRequest(psp.getPspMerchantId(),
+                seller, "100.00", "RSD", PaymentFixtures.stan(), NOW.toString(), "CARD", PaymentFixtures.RETURN_URL))
+                .response().paymentId();
+        String qrId = init.initialize(fixtures.principal(psp), new InitPaymentRequest(psp.getPspMerchantId(),
+                seller, "100.00", "RSD", PaymentFixtures.stan(), NOW.toString(), "QR", PaymentFixtures.RETURN_URL))
+                .response().paymentId();
+
+        var card = buyer.card();
+        var ready = new CountDownLatch(2);
+        boolean cardSuccess;
+        boolean qrSuccess;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var cardResult = executor.submit(() -> {
+                ready.countDown();
+                assertTrue(ready.await(5, TimeUnit.SECONDS));
+                return cardPayments.pay(cardId, new CardInput(card.pan(), card.expiryText(), card.cvv(), holder))
+                        .outcome();
+            });
+            var qrResult = executor.submit(() -> {
+                ready.countDown();
+                assertTrue(ready.await(5, TimeUnit.SECONDS));
+                return ips.confirm(principal, qrId, "mixed-method-payment").status();
+            });
+            cardSuccess = "SUCCESS".equals(cardResult.get(10, TimeUnit.SECONDS));
+            qrSuccess = "SUCCESS".equals(qrResult.get(10, TimeUnit.SECONDS));
+        }
+
+        assertEquals(expectedSuccesses, (cardSuccess ? 1 : 0) + (qrSuccess ? 1 : 0));
+        var expectedReserve = BigDecimal.valueOf(100L * expectedSuccesses);
+        var updated = accounts.findById(buyer.accountId()).orElseThrow();
+        assertEquals(0, expectedReserve.compareTo(updated.getReservedBalance()));
+        assertEquals(0, new BigDecimal(balance).compareTo(updated.getBalance()));
+        assertEquals(cardSuccess ? BankTransactionStatus.RESERVED : BankTransactionStatus.FAILED,
+                transactions.findByPaymentId(cardId).orElseThrow().getStatus());
+        assertEquals(qrSuccess ? BankTransactionStatus.RESERVED : BankTransactionStatus.FAILED,
+                transactions.findByPaymentId(qrId).orElseThrow().getStatus());
     }
 }
