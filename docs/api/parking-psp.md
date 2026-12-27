@@ -2,7 +2,7 @@
 
 - **Provider:** PSP
 - **Consumer(s):** Parking (any PSP client integrates the same way)
-- **Status:** Draft. Parking is implemented against it; the PSP owner must agree before it becomes `Agreed`.
+- **Status:** Implemented for transaction initialization and public payment status/selection. Status query and refunds remain pending.
 - **Owners:** PSP: student 1 (confirm); Parking: student 3
 - **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 

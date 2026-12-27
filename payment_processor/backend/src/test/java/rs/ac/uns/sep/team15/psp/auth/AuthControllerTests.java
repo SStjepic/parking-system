@@ -125,7 +125,7 @@ class AuthControllerTests {
 
         mvc.perform(post("/api/admin/merchants").session(authenticatedSession).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\"}"))
+                        .content("{\"name\":\"Parking System\",\"email\":\"ops@parking.example\",\"taxId\":\"123456789\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Parking System"))
                 .andExpect(jsonPath("$.contactEmail").value("ops@parking.example"));
@@ -138,7 +138,7 @@ class AuthControllerTests {
         String adminEmail = createUser();
         PspUser admin = users.findByEmail(adminEmail).orElseThrow();
         String email = "merchant@example.com";
-        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW, null));
         users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
                 merchant.getId(), NOW, NOW.plus(Duration.ofHours(72))));
         MockHttpSession session = loggedIn(email);
@@ -335,7 +335,7 @@ class AuthControllerTests {
     private String createMerchantUser(String email, Instant tempPasswordExpiresAt) {
         String adminEmail = createUser();
         PspUser admin = users.findByEmail(adminEmail).orElseThrow();
-        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW));
+        Merchant merchant = merchants.saveAndFlush(new Merchant("Test Merchant", email, admin.getId(), NOW, null));
         users.saveAndFlush(PspUser.newMerchantUser(email, passwordEncoder.encode(PASSWORD),
                 merchant.getId(), NOW, tempPasswordExpiresAt));
         return email;

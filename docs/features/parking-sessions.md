@@ -83,7 +83,7 @@ Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed
 
 ## PSP contract
 
-Parking implements [Parking → PSP](../api/parking-psp.md) (initialization) and [PSP → Parking](../api/psp-parking.md) (the signed payment status webhook and the return redirect), both Draft. Credentials and signing are in [ADR 0027](../decisions/0027-parking-psp-authentication.md). The status query and refunds aren't specified yet ([open questions](../open-questions.md)), so orders stop in `REFUND_PENDING` until then.
+Parking implements [Parking → PSP](../api/parking-psp.md) for initialization and [PSP → Parking](../api/psp-parking.md) for signed webhook reception and browser return redirects. The PSP sender-side webhook outbox is still pending, and the status query and refunds aren't specified yet ([open questions](../open-questions.md)). Credentials and signing are in [ADR 0027](../decisions/0027-parking-psp-authentication.md).
 
 What parking relies on:
 

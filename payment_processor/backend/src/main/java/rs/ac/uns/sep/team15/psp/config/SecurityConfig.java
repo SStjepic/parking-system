@@ -2,11 +2,13 @@ package rs.ac.uns.sep.team15.psp.config;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,13 +17,16 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
@@ -38,11 +43,62 @@ import jakarta.servlet.http.HttpServletResponse;
 import rs.ac.uns.sep.team15.psp.audit.AuditAction;
 import rs.ac.uns.sep.team15.psp.audit.AuditService;
 import rs.ac.uns.sep.team15.psp.auth.AuthenticatedUser;
+import rs.ac.uns.sep.team15.psp.integration.CredentialGenerator;
+import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;
+import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
 
 @Configuration
 public class SecurityConfig {
+    @Bean
+    @Order(1)
+    SecurityFilterChain merchantApiFilterChain(HttpSecurity http,
+                                               CredentialGenerator credentialGenerator,
+                                               MerchantIntegrationRepository integrationRepository,
+                                               MerchantRepository merchantRepository,
+                                               Clock clock) throws Exception {
+        // Created with "new" on purpose, see ApiKeyAuthenticationFilter.
+        ApiKeyAuthenticationFilter apiKeyFilter = new ApiKeyAuthenticationFilter(
+                credentialGenerator, integrationRepository, merchantRepository, clock);
+
+        http.securityMatcher("/api/merchant/transactions", "/api/merchant/transactions/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().hasRole(ApiKeyAuthentication.ROLE))
+                .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req, res, ex) ->
+                                ApiErrorWriter.write(res, HttpStatus.UNAUTHORIZED, "Invalid or missing API key"))
+                        .accessDeniedHandler((req, res, ex) ->
+                                ApiErrorWriter.write(res, HttpStatus.FORBIDDEN, "Access denied")));
+        return http.build();
+    }
+
+    /** Buyer-facing payment page API: public, protected only by the unguessable payment token. */
+    @Bean
+    @Order(2)
+    SecurityFilterChain publicPaymentFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/api/pay/**")
+                .cors(Customizer.withDefaults())   // uses your existing CorsConfigurationSource bean
+                .csrf(AbstractHttpConfigurer::disable)   // stateless, no cookies, nothing to forge
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll());
+        return http.build();
+    }
+
+    /** Bank callbacks: no session, no CSRF. Authenticity is proven by the HMAC signature (BankCallbackService). */
+    @Bean
+    @Order(3)
+    SecurityFilterChain bankCallbackFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/api/bank/callback")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll());
+        return http.build();
+    }
+
 
     @Bean
+    @Order(4)
     SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
             AuditService audit) throws Exception {
         return http

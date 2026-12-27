@@ -6,7 +6,7 @@ These are unresolved design questions and known gaps. When one is resolved, dele
 
 Initialization is drafted in [api/parking-psp.md](api/parking-psp.md), and the payment status webhook and return redirect in [api/psp-parking.md](api/psp-parking.md). Credentials and signing are in [ADR 0027](decisions/0027-parking-psp-authentication.md).
 
-- **Agreement:** the contract is `Draft` and ADR 0027 `Proposed` until the PSP owner agrees. Confirm who owns the PSP's merchant transaction API (student 1?). Affects: students 1, 2, 3.
+- **Agreement:** initialization is implemented in Parking and the PSP. The PSP-to-Parking webhook contract remains pending its sender-side implementation and final team agreement. ADR 0027 `Proposed` also needs confirmation for local and production credentials.
 - **Status query:** the parking system must be able to ask the PSP for a transaction's final status (special cases 2 and 5). Proposed shape: `GET /api/merchant/transactions/{merchantOrderId}` with the same API key. It is keyed by `merchantOrderId`, because `globalTransactionId` exists only after a successful bank payment. Affects: student 3, student 4.
 - **Refund request:** the sequence diagrams send "Zahtev za refund", but its contract is undefined. Proposed shape: a full refund only, `POST /api/merchant/transactions/{merchantOrderId}/refund`, asynchronous, with the outcome sent as a new webhook event type in `psp-parking.md`. Affects: students 2, 3, 4 and all payment methods.
 
@@ -29,7 +29,7 @@ Initialization is drafted in [api/parking-psp.md](api/parking-psp.md), and the p
 
 ## Bank card payment integration
 
-- The Bank implements its PSP API and callback sender, but the PSP callback receiver and the mapping of bank `RESERVED` to the PSP's final payment status are not implemented/agreed. Agree the receiver URL, signature verification, idempotency on `eventId`, and status/error mapping before end-to-end integration. Affects: students 1 and 2.
+- The Bank PSP API and callback sender are implemented. The PSP receiver maps Bank callbacks to PSP payment status; the final status must still be delivered to each merchant through the PSP-to-Parking webhook outbox. Affects: students 1 and 2.
 - The bank dev Compose service forwards the eight required `CRYPTO_*` keys and separate JWT secrets, but does not set their values or `app.seed.*` properties; optional seed data therefore cannot be used from the documented stack as-is. Agree a safe local-only setup and test-data procedure without committing secrets. Affects: student 2.
 - The bank accepts a `returnUrl` from the authenticated PSP request and checks URI syntax, but does not enforce an allowlist. Confirm that the PSP supplies it only from server-side merchant configuration and agree whether the bank also needs an allowlist. Affects: students 1 and 2.
 

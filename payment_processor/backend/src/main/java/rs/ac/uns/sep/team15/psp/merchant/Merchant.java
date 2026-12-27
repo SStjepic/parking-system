@@ -41,11 +41,15 @@ public class Merchant {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    public Merchant(String name, String contactEmail, UUID createdBy, Instant createdAt) {
+    @Column(name = "tax_id", length = 9)
+    private String taxId;
+
+    public Merchant(String name, String contactEmail, UUID createdBy, Instant createdAt, String taxId) {
         this.name = name;
         this.contactEmail = contactEmail;
         this.status = MerchantStatus.ACTIVE;
         this.createdBy = createdBy;
         this.createdAt = createdAt;
+        this.taxId = taxId;
     }
 }

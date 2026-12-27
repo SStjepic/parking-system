@@ -94,7 +94,8 @@ class AdminMerchantControllerTests {
                         .with(authentication(adminAuthentication(admin)))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\" Parking System \",\"email\":\"" + merchantEmail + "\"}"))
+                        .content("{\"name\":\" Parking System \",\"email\":\"" + merchantEmail
+                                + "\",\"taxId\":\"123456789\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.name").value("Parking System"))
@@ -210,6 +211,7 @@ class AdminMerchantControllerTests {
                 .with(authentication(adminAuthentication(admin)))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Parking System\",\"email\":\"" + email + "\"}"));
+                .content("{\"name\":\"Parking System\",\"email\":\"" + email
+                        + "\",\"taxId\":\"123456789\"}"));
     }
 }

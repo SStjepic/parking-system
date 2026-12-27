@@ -1,11 +1,12 @@
 # Bank → PSP: payment status callback
 
-- **Provider:** PSP
-- **Consumer(s):** Bank
-- **Status:** Draft
+- **Provider:** Bank
+- **Consumer(s):** PSP
+- **Status:** Bank sender implemented; PSP callback receiver implemented. Delivery of the final PSP status to merchant clients is pending.
 - **Owners:** PSP: student 1 (confirm); Bank: student 2
 
-The Bank sender is implemented; the PSP callback receiver and its contract remain to be agreed.
+The Bank sender and PSP receiver are implemented. The PSP must still deliver the
+resulting final status to each merchant through its merchant webhook outbox.
 
 ## Authentication
 

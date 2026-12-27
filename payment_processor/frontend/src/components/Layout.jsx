@@ -1,4 +1,13 @@
-export function Layout({ email, role, onLogout, error, children }) {
+export function Layout({
+  email,
+  role,
+  onLogout,
+  error,
+  navigation,
+  activeNavigation,
+  onNavigationChange,
+  children,
+}) {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -28,6 +37,27 @@ export function Layout({ email, role, onLogout, error, children }) {
             </button>
           </div>
         </nav>
+        {navigation?.length > 0 && (
+          <div className="border-t border-slate-100">
+            <nav aria-label="Merchant navigation" className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-5 sm:px-8">
+              {navigation.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={activeNavigation === item.id ? "page" : undefined}
+                  onClick={() => onNavigationChange(item.id)}
+                  className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-600 ${
+                    activeNavigation === item.id
+                      ? "border-indigo-600 text-indigo-700"
+                      : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        )}
         {error && (
           <p role="alert" className="mx-auto max-w-7xl px-5 pb-3 text-sm text-red-700 sm:px-8">
             {error}

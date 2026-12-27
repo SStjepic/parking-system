@@ -32,7 +32,7 @@ public class MerchantService {
 
     @Transactional
     public MerchantResponse createMerchant(String name, String email, UUID adminId, String adminEmail,
-                                           String ipAddress) {
+                                           String ipAddress, String taxId) {
         String normalizedEmail = PspUser.normalizeEmail(email);
         String cleanName = name.trim();
 
@@ -44,7 +44,7 @@ public class MerchantService {
         Instant now = clock.instant();
         Instant tempPasswordExpiresAt = now.plus(TEMP_PASSWORD_VALIDITY);
         Merchant merchant = merchantRepository.save(
-                new Merchant(cleanName, normalizedEmail, adminId, now));
+                new Merchant(cleanName, normalizedEmail, adminId, now,taxId));
 
         String tempPassword = tempPasswordGenerator.generate();
         userRepository.save(PspUser.newMerchantUser(normalizedEmail, passwordEncoder.encode(tempPassword),

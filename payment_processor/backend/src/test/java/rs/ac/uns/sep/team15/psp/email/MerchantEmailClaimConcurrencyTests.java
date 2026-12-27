@@ -63,7 +63,7 @@ class MerchantEmailClaimConcurrencyTests {
         PspUser admin = users.saveAndFlush(new PspUser("admin@example.com", "unused",
                 PspRole.SUPER_ADMIN, NOW));
         Merchant merchant = merchants.saveAndFlush(
-                new Merchant("Merchant", "merchant@example.com", admin.getId(), NOW));
+                new Merchant("Merchant", "merchant@example.com", admin.getId(), NOW, null));
         MerchantEmail first = emails.saveAndFlush(MerchantEmail.accountCreated(merchant.getId(),
                 merchant.getName(), "first@example.com", cipher.encrypt("first-password"),
                 NOW.plusSeconds(72 * 60 * 60), NOW.minusSeconds(1)));
