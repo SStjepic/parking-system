@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
+import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderType;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingOrder;
 
 public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID> {
@@ -46,4 +48,8 @@ public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID
 
     @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
     List<ParkingOrder> findBySessionIdOrderByCreatedAtAscIdAsc(UUID sessionId);
+
+    boolean existsBySessionIdAndTypeAndStatusIn(UUID sessionId, OrderType type, Collection<OrderStatus> statuses);
+
+    long countBySessionIdAndTypeAndStatus(UUID sessionId, OrderType type, OrderStatus status);
 }

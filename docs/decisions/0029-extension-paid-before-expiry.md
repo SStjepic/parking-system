@@ -1,6 +1,6 @@
 # 0029: Extension paid before expiry reopens an expired session
 
-- **Status:** Proposed (decided by student 3; student 2 confirms before implementing F7)
+- **Status:** Accepted (confirmed by student 2)
 - **Date:** 2026-12-06
 - **Author:** student 3
 - **Affects:** parking system (refines [ADR 0010](0010-parking-session-and-order-lifecycle.md); extension F7, notifications F8, the session expiry job)
@@ -45,7 +45,7 @@ The first rule says extend, the second says it can't. Refusing punishes a user w
 
 ## Consequences
 
-- When student 2 confirms, this ADR becomes `Accepted` and ADR 0010 gets a "Refined by [ADR 0029]" line under its status (a pointer only, no rewrite, as for ADR 0028).
+- This ADR is accepted, and ADR 0010 points to it under its status (a pointer only, no rewrite, as for ADR 0028).
 - `SessionStatus` allows `EXPIRED → ACTIVE`. `SessionStatusTests` and `ParkingSessionTests` change, and the method guard of decision 2 gets its own tests.
 - F7 tests:
   - An extension paid before `endTime` and delivered after the job expired the session → reopened.

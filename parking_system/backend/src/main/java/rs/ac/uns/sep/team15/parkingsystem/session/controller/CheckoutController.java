@@ -1,6 +1,9 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.controller;
 
+import java.util.UUID;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import rs.ac.uns.sep.team15.parkingsystem.auth.AuthenticatedUser;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutResponse;
+import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.service.CheckoutService;
 
 @RestController
@@ -24,5 +28,11 @@ public class CheckoutController {
     CheckoutResponse checkout(@AuthenticationPrincipal AuthenticatedUser user,
                               @Valid @RequestBody CheckoutRequest request) {
         return checkoutService.checkout(user.id(), request);
+    }
+
+    @PostMapping("/{id}/extensions")
+    CheckoutResponse extend(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+                            @Valid @RequestBody ExtensionRequest request) {
+        return checkoutService.extend(user.id(), id, request);
     }
 }

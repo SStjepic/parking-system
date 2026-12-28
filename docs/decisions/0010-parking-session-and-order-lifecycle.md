@@ -1,6 +1,6 @@
 # 0010: Parking session and order lifecycle
 
-- **Status:** Accepted. Refined by [ADR 0028](0028-parking-payment-confirmation.md) (mismatch, overlap, paid time).
+- **Status:** Accepted. Refined by [ADR 0028](0028-parking-payment-confirmation.md) (mismatch, overlap, paid time) and [ADR 0029](0029-extension-paid-before-expiry.md) (late extension confirmation).
 - **Date:** 2026-11-30
 - **Author:** student 3
 - **Affects:** parking system
