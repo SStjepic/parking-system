@@ -21,6 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 import rs.ac.uns.sep.team15.psp.bank.config.BankProperties;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankInitRequest;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankInitResponse;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankReversalRequest;
+import rs.ac.uns.sep.team15.psp.bank.dto.BankReversalResponse;
 import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankUnavailableException;
@@ -130,11 +132,75 @@ public class BankPaymentClient {
         }
     }
 
+    public void reversePayment(String globalTransactionId, BigDecimal amount, String currency) {
+        if (globalTransactionId == null || !globalTransactionId.matches("[A-Za-z0-9._-]{1,64}")) {
+            throw new BankRejectedException("Invalid bank transaction reference");
+        }
+        String path = PAYMENTS_PATH + "/" + globalTransactionId + "/reversal";
+        URI uri = UriComponentsBuilder.fromUriString(properties.baseUrl()).path(path).build().toUri();
+        byte[] body = serialize(new BankReversalRequest("PARKING_REFUND"));
+        String timestamp = String.valueOf(clock.instant().getEpochSecond());
+        String signature = signer.sign(properties.hmacKey(), timestamp, "POST", uri.getRawPath(), body);
+
+        BankReversalResponse response;
+        try {
+            response = restClient.post()
+                    .uri(uri)
+                    .headers(h -> {
+                        h.set("X-Merchant-Id", properties.merchantId());
+                        h.set("X-Timestamp", timestamp);
+                        h.set("X-Signature", signature);
+                    })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .exchange((req, res) -> {
+                        int status = res.getStatusCode().value();
+                        if (status == 200) {
+                            return res.bodyTo(BankReversalResponse.class);
+                        }
+                        if (status >= 500 || status == 408 || status == 429) {
+                            throw new BankUnavailableException("Bank answered " + status + " to reversal");
+                        }
+                        throw new BankRejectedException("Bank rejected reversal with HTTP " + status);
+                    });
+        } catch (ResourceAccessException e) {
+            throw new BankUnavailableException("Bank reversal outcome is unknown", e);
+        } catch (RestClientException e) {
+            throw new BankUnavailableException("Unreadable bank reversal response", e);
+        }
+        if (response == null || !properties.merchantId().equals(response.merchantId())
+                || !"REVERSED".equals(response.status())
+                || !globalTransactionId.equals(response.globalTransactionId())
+                || !currency.equals(response.currency()) || !matchesAmount(amount, response.amount())) {
+            throw new BankRejectedException("Bank reversal response does not match the stored payment");
+        }
+    }
+
     private byte[] serialize(BankInitRequest request) {
         try {
             return objectMapper.writeValueAsBytes(request);
         } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize bank request", e);
+        }
+    }
+
+    private byte[] serialize(BankReversalRequest request) {
+        try {
+            return objectMapper.writeValueAsBytes(request);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Cannot serialize bank reversal request", e);
+        }
+    }
+
+    private boolean matchesAmount(BigDecimal expected, String actual) {
+        if (actual == null) {
+            return false;
+        }
+        try {
+            return expected.compareTo(new BigDecimal(actual)) == 0;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 

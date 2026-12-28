@@ -16,7 +16,9 @@ public interface PspTransactionRepository extends JpaRepository<PspTransaction, 
     Optional<PspTransaction> findByMerchantIdAndMerchantOrderId(UUID merchantId, String merchantOrderId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<PspTransaction> findLockedByMerchantIdAndMerchantOrderId(UUID merchantId, String merchantOrderId);
+    @Query("select t from PspTransaction t where t.merchantId = :merchantId and t.merchantOrderId = :merchantOrderId")
+    Optional<PspTransaction> findByMerchantIdAndMerchantOrderIdForUpdate(
+            @Param("merchantId") UUID merchantId, @Param("merchantOrderId") String merchantOrderId);
 
     Optional<PspTransaction> findByPaymentToken(String paymentToken);
 

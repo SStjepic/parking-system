@@ -14,7 +14,6 @@ import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
 
 /** One notification for a merchant about a final transaction status, delivered at least once. */
 @Entity
@@ -39,9 +38,11 @@ public class MerchantWebhookEvent {
     @Column(name = "merchant_id", nullable = false)
     private UUID merchantId;
 
-    @Enumerated(EnumType.STRING)
+    @Column(name = "event_type", nullable = false, length = 16)
+    private String eventType;
+
     @Column(name = "reported_status", nullable = false, length = 16)
-    private TransactionStatus reportedStatus;
+    private String reportedStatus;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -70,11 +71,12 @@ public class MerchantWebhookEvent {
     private Instant sentAt;
 
     public static MerchantWebhookEvent create(UUID eventId, UUID transactionId, UUID merchantId,
-                                              TransactionStatus reportedStatus, String payload, Instant now) {
+                                              String eventType, String reportedStatus, String payload, Instant now) {
         MerchantWebhookEvent e = new MerchantWebhookEvent();
         e.id = eventId;
         e.transactionId = transactionId;
         e.merchantId = merchantId;
+        e.eventType = eventType;
         e.reportedStatus = reportedStatus;
         e.status = WebhookEventStatus.PENDING;
         e.payload = payload;

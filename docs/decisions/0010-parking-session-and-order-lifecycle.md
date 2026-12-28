@@ -82,5 +82,5 @@ PENDING_PAYMENT ──INITIAL order FAILED / CANCELLED──► CANCELLED
 
 - The data model diagram must be updated: `OrderStatus` values, and `version`, `updatedAt` and `paidAt` on `ParkingOrder`.
 - The webhook payload must carry the PSP's success time (assumed in the [feature doc](../features/parking-sessions.md)).
-- Refund *execution* needs the PSP refund contract. Until then, orders stop in `REFUND_PENDING`.
+- Refund execution uses the PSP's idempotent full-refund contract. Only a signed `REFUND/REFUNDED` webhook moves `REFUND_PENDING` to `REFUNDED`; a definitive bank reversal rejection leaves the order `REFUND_PENDING` for manual review.
 - Tests: every allowed and rejected transition, duplicate and out-of-order webhooks, success after cancellation, late activation, the TTL and expiry jobs with a fixed `Clock`, and concurrent activations of one vehicle.

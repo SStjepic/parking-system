@@ -19,6 +19,7 @@ import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.model.CallbackOutcome;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankCallbackEventRepository;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
+import rs.ac.uns.sep.team15.psp.transactions.service.MerchantRefundService;
 import rs.ac.uns.sep.team15.psp.transactions.model.PspTransaction;
 import rs.ac.uns.sep.team15.psp.transactions.model.StatusChangeSource;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
@@ -162,6 +163,22 @@ class BankCallbackProcessorTests {
         verify(fixture.outbox).enqueue(fixture.transaction, null, NOW);
     }
 
+    @Test
+    void reversalCallbackCompletesRefundAndDoesNotChangePaymentStatus() {
+        Fixture fixture = new Fixture(TransactionStatus.SUCCESS);
+        when(fixture.payment.getGlobalTransactionId()).thenReturn("bank-reference");
+        when(fixture.refunds.bankReversed(fixture.transaction, "bank-reference")).thenReturn(true);
+
+        fixture.processor.process(fixture.event("reverse-event", BankPaymentStatus.REVERSED));
+
+        assertThat(fixture.transaction.getStatus()).isEqualTo(TransactionStatus.SUCCESS);
+        verify(fixture.payment).applyCallback(BankPaymentStatus.REVERSED, "bank-reference",
+                ACQUIRER_TIMESTAMP, null, NOW);
+        verify(fixture.refunds).bankReversed(fixture.transaction, "bank-reference");
+        verify(fixture.outbox, never()).enqueue(any(), any(), any());
+        assertThat(fixture.savedEvent().getOutcome()).isEqualTo(CallbackOutcome.APPLIED);
+    }
+
     private static final class Fixture {
         private final BankPaymentRepository payments = mock(BankPaymentRepository.class);
         private final BankCallbackEventRepository events = mock(BankCallbackEventRepository.class);
@@ -169,17 +186,20 @@ class BankCallbackProcessorTests {
         private final TransactionStatusHistoryRepository historyRepository =
                 mock(TransactionStatusHistoryRepository.class);
         private final ParkingWebhookOutbox outbox = mock(ParkingWebhookOutbox.class);
+        private final MerchantRefundService refunds = mock(MerchantRefundService.class);
         private final BankPayment payment = mock(BankPayment.class);
         private final PspTransaction transaction = PspTransaction.create(MERCHANT_ID, "order-1", AMOUNT,
                 "USD", PSP_TIMESTAMP, "payment-token", NOW.plusSeconds(600), NOW);
         private final BankCallbackProcessor processor = new BankCallbackProcessor(payments, events, transactions,
-                historyRepository, outbox, Clock.fixed(NOW, ZoneOffset.UTC));
+                historyRepository, outbox, refunds, Clock.fixed(NOW, ZoneOffset.UTC));
 
         private Fixture(TransactionStatus initialStatus) {
             ReflectionTestUtils.setField(transaction, "id", TRANSACTION_ID);
             transaction.selectMethod(PaymentMethodCode.CARD, NOW.minusSeconds(30));
             if (initialStatus == TransactionStatus.FAILED) {
                 transaction.changeStatus(TransactionStatus.FAILED, NOW.minusSeconds(10));
+            } else if (initialStatus == TransactionStatus.SUCCESS) {
+                transaction.changeStatus(TransactionStatus.SUCCESS, NOW.minusSeconds(10));
             }
             when(payments.findByStan(STAN)).thenReturn(Optional.of(payment));
             when(payment.getTransactionId()).thenReturn(TRANSACTION_ID);
@@ -191,6 +211,7 @@ class BankCallbackProcessorTests {
             when(events.existsById("duplicate-event")).thenReturn(false);
             when(events.existsById("unknown")).thenReturn(false);
             when(events.existsById("failure-event")).thenReturn(false);
+            when(events.existsById("reverse-event")).thenReturn(false);
         }
 
         private BankCallbackPayload event(String eventId, BankPaymentStatus status) {

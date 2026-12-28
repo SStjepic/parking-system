@@ -84,8 +84,9 @@ public class BankCallbackService {
         if (!properties.merchantId().equals(p.merchantId())) {
             throw BankCallbackException.badRequest("Unknown merchantId");
         }
-        if (p.status() == BankPaymentStatus.RESERVED && isBlank(p.globalTransactionId())) {
-            throw BankCallbackException.badRequest("globalTransactionId is required for RESERVED");
+        if ((p.status() == BankPaymentStatus.RESERVED || p.status() == BankPaymentStatus.REVERSED)
+                && isBlank(p.globalTransactionId())) {
+            throw BankCallbackException.badRequest("globalTransactionId is required for this status");
         }
     }
 

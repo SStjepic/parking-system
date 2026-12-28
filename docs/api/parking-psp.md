@@ -2,9 +2,9 @@
 
 - **Provider:** PSP
 - **Consumer(s):** Parking (any PSP client integrates the same way)
-- **Status:** Implemented for transaction initialization, merchant status query and public payment status/selection. Refunds remain pending.
+- **Status:** Transaction initialization and the asynchronous full-refund request are implemented for the PSP's current bank-backed methods. Merchant status queries are also implemented.
 - **Owners:** PSP: student 1 (confirm); Parking: student 3
-- **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
+- **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses), [ADR 0029](../decisions/0029-extension-paid-before-expiry.md) (late extension confirmation and refund)
 
 ## Flow
 
@@ -12,7 +12,7 @@
 2. Parking sends the buyer's browser to the returned `paymentUrl`, where the buyer chooses a payment method.
 3. The PSP reports the final status to parking by a signed webhook, and sends the browser back to parking's return URLs. Both are in [PSP → Parking](psp-parking.md).
 
-This document defines the transaction statuses and conventions that both contracts use. The merchant status query supports spec special cases 2 and 5. The refund contract remains open.
+This document defines the transaction statuses and conventions that both contracts use. The status query supports spec special cases 2 and 5. Refund request and outcome contracts are defined below and in [PSP → Parking](psp-parking.md).
 
 ## Responsibilities
 
@@ -109,6 +109,32 @@ Rules for the PSP:
 - **Concurrent first requests** with one `merchantOrderId`: a DB unique constraint on (client, `merchantOrderId`) decides. The loser returns the winner's transaction ([ADR 0003](../decisions/0003-idempotent-transaction-init.md)).
 - **No downstream calls:** initialization doesn't call the bank or any payment method. That happens only after the buyer chooses one. It responds within 2 seconds under normal load.
 - **No active payment method** can't happen: the PSP always keeps at least one active (spec, "Payment Service Provider").
+
+### `POST /api/merchant/transactions/{merchantOrderId}/refund`
+
+Requests one full refund for the stored transaction. It is idempotent on the merchant's `merchantOrderId`; the amount and currency always come from the PSP's stored transaction and cannot be supplied or changed by the caller. The request has no body.
+
+The PSP accepts only `SUCCESS` transactions with a bank-backed `CARD` or `QR` payment and a stored, reserved bank transaction. It persists one refund intent, then calls the Bank's existing idempotent `POST /api/bank/payments/{globalTransactionId}/reversal` outside the database transaction. A confirmed reversal marks the refund complete and queues a signed `REFUND/REFUNDED` event to Parking; retries and bank callbacks are deduplicated. Other payment-method plugins do not exist yet and are not implied by this contract.
+
+Response: `202 Accepted` with the stored asynchronous state. A repeated request returns the same state and never creates another reversal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `merchantOrderId` | string | The stored order identifier |
+| `status` | string | `PENDING` until reversal confirmation, then `REFUNDED` |
+
+Errors:
+
+| Status | When | Parking's handling |
+| --- | --- | --- |
+| 401 | Missing or invalid API key | Treat as a configuration error; retain the refund intent and alert |
+| 404 | No transaction for this merchant and `merchantOrderId` | Retain intent and alert; do not retry indefinitely |
+| 409 | Transaction is not `SUCCESS`, has no reserved bank payment, uses a method without a bank reversal handler, or a previous refund needs review | Mark the refund request failed and alert for review |
+| 429, 5xx, timeout, connection error | PSP unavailable or the outcome is unknown | Retry the same `merchantOrderId`; the PSP and Bank make the repeated request idempotent |
+
+The PSP authenticates this request with the merchant API key described in [Authentication](#authentication). Parking performs no outbound call while holding a database transaction.
+
+A confirmed bank reversal is reported only as the signed `REFUND/REFUNDED` event. If the Bank definitively rejects a reversal, the PSP marks its refund intent `FAILED`; a repeated request returns `409`, Parking marks its own retry intent failed and alerts for manual review. The parking order stays `REFUND_PENDING` until a confirmed reversal is received; no false `REFUNDED` event is sent.
 
 ## Statuses
 

@@ -34,7 +34,7 @@ public class MerchantTransactionService {
 
     @Transactional
     public MerchantTransactionStatus status(UUID merchantId, String merchantOrderId) {
-        var tx = transactions.findLockedByMerchantIdAndMerchantOrderId(merchantId, merchantOrderId)
+        var tx = transactions.findByMerchantIdAndMerchantOrderIdForUpdate(merchantId, merchantOrderId)
                 .orElseThrow(TransactionException::notFound);
         var status = tx.effectiveStatus(clock.instant());
         Instant occurredAt = tx.getUpdatedAt();

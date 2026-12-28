@@ -16,6 +16,7 @@ import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;
 import rs.ac.uns.sep.team15.psp.bank.model.BankCallbackEvent;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
+import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.model.CallbackOutcome;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankCallbackEventRepository;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
@@ -25,6 +26,7 @@ import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatusHistory;
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
 import rs.ac.uns.sep.team15.psp.transactions.repository.TransactionStatusHistoryRepository;
+import rs.ac.uns.sep.team15.psp.transactions.service.MerchantRefundService;
 
 /** Applies one authenticated bank event to the PSP transaction, exactly once. */
 @Service
@@ -37,6 +39,7 @@ public class BankCallbackProcessor {
     private final PspTransactionRepository transactionRepository;
     private final TransactionStatusHistoryRepository historyRepository;
     private final ParkingWebhookOutbox webhookOutbox;
+    private final MerchantRefundService refunds;
     private final Clock clock;
 
     @Transactional
@@ -104,13 +107,16 @@ public class BankCallbackProcessor {
 
     private boolean matchesStoredData(BankCallbackPayload event, PspTransaction tx, BankPayment payment) {
         return payment.getPspTimestamp().equals(event.pspTimestamp())
-                && tx.hasSameAmountAs(event.amount(), event.currency());
+                && tx.hasSameAmountAs(event.amount(), event.currency())
+                && (event.status() != BankPaymentStatus.REVERSED
+                    || java.util.Objects.equals(event.globalTransactionId(), payment.getGlobalTransactionId()));
     }
 
     private CallbackOutcome applyEvent(BankCallbackPayload event, PspTransaction tx,
                                        BankPayment payment, Instant now, StatusChangeSource source) {
         if ((tx.getStatus() == TransactionStatus.SUCCESS && event.status() != BankPaymentStatus.REVERSED)
-                || payment.getBankStatus() == BankPaymentStatus.REVERSED) {
+                || (payment.getBankStatus() == BankPaymentStatus.REVERSED
+                    && event.status() != BankPaymentStatus.REVERSED)) {
             return CallbackOutcome.IGNORED;
         }
         payment.applyCallback(event.status(), event.globalTransactionId(),
@@ -120,7 +126,14 @@ public class BankCallbackProcessor {
             case RESERVED -> applyReservation(tx, event, now, source);
             case FAILED -> settle(tx, TransactionStatus.FAILED, now, source);
             case EXPIRED -> settle(tx, TransactionStatus.EXPIRED, now, source);
-            case CREATED, REVERSED -> CallbackOutcome.IGNORED;   // a reversal belongs to the refund flow
+            case REVERSED -> {
+                boolean matchedRefund = refunds.bankReversed(tx, payment.getGlobalTransactionId());
+                if (!matchedRefund) {
+                    log.warn("Bank reversal callback for transaction {} has no refund request", tx.getId());
+                }
+                yield matchedRefund ? CallbackOutcome.APPLIED : CallbackOutcome.IGNORED;
+            }
+            case CREATED -> CallbackOutcome.IGNORED;
         };
     }
 
