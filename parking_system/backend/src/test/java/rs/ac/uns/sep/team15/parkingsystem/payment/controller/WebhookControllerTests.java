@@ -140,6 +140,8 @@ class WebhookControllerTests {
         assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
         assertThat(session.getStartTime()).isEqualTo(MON_17_31);
         assertThat(session.getEndTime()).isEqualTo(MON_17_31.plus(Duration.ofHours(1)));
+        assertThat(jdbc.queryForObject("select count(*) from session_reminders where session_id = ?", Integer.class,
+                session.getId())).isEqualTo(1);
         assertThat(orderHistory(m)).containsExactly("PENDING_PAYMENT>PAID");
         assertThat(sessionHistory(m)).containsExactly("PENDING_PAYMENT>ACTIVE");
         StatusHistory row = row(StatusHistory.ORDER, order.getId(), "PAID");

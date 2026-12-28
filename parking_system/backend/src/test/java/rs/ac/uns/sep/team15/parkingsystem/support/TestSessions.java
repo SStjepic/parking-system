@@ -54,6 +54,7 @@ public final class TestSessions {
 
     /** Checkout requests commit, so tests that make them clean up afterwards. */
     public static void deleteAll(JdbcTemplate jdbc) {
+        jdbc.update("delete from session_reminders");
         jdbc.update("delete from webhook_events");
         jdbc.update("delete from parking_refund_requests");
         jdbc.update("delete from status_history");

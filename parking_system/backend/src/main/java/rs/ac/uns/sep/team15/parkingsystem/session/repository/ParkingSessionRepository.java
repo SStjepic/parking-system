@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -57,6 +58,10 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSession, 
 
     @EntityGraph(attributePaths = {"zone", "vehicle"})
     Optional<ParkingSession> findByIdAndUserId(UUID id, UUID userId);
+
+    @EntityGraph(attributePaths = {"user", "zone", "vehicle"})
+    @Query("select s from ParkingSession s where s.id in :ids")
+    List<ParkingSession> findAllWithReminderDetails(Collection<UUID> ids);
 
     @Query("select s.vehicle.id from ParkingSession s where s.id = :id and s.user.id = :userId")
     Optional<UUID> findVehicleIdByIdAndUserId(UUID id, UUID userId);

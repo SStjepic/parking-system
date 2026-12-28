@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import rs.ac.uns.sep.team15.parkingsystem.common.Money;
+import rs.ac.uns.sep.team15.parkingsystem.notification.service.SessionReminderOutboxService;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspTransactionStatus;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderType;
@@ -40,6 +41,7 @@ public class PaymentLifecycleService {
     private final VehicleRepository vehicles;
     private final StatusHistoryRepository history;
     private final RefundOutboxService refunds;
+    private final SessionReminderOutboxService reminders;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void applyPayment(ParkingOrder lockedOrder, PaymentResult result) {
@@ -149,6 +151,7 @@ public class PaymentLifecycleService {
         if (!session.getEndTime().isAfter(now)) {
             history.save(session.expire(PAID_TIME_ENDED, now));
         }
+        reminders.enqueue(session, now);
         log.info("Extension order {} applied: session {} -> {}, endTime {}", order.getMerchantOrderId(),
                 sessionId, session.getStatus(), session.getEndTime());
     }
@@ -212,6 +215,7 @@ public class PaymentLifecycleService {
         if (!session.getEndTime().isAfter(now)) {
             history.save(session.expire(PAID_TIME_ENDED, now));
         }
+        reminders.enqueue(session, now);
         log.info("Order {}: -> PAID, session {} -> {}", order.getMerchantOrderId(), session.getId(), session.getStatus());
     }
 

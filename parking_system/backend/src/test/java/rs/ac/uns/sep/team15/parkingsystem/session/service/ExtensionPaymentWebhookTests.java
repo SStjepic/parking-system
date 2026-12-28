@@ -29,6 +29,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import rs.ac.uns.sep.team15.parkingsystem.notification.repository.SessionReminderRepository;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspClient;
 import rs.ac.uns.sep.team15.parkingsystem.payment.controller.WebhookController;
 import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspRefundAcknowledgement;
@@ -121,6 +122,9 @@ class ExtensionPaymentWebhookTests {
     private ParkingSessionRepository sessions;
 
     @Autowired
+    private SessionReminderRepository reminders;
+
+    @Autowired
     private ParkingRefundRequestRepository refundRequests;
 
     @Autowired
@@ -170,6 +174,7 @@ class ExtensionPaymentWebhookTests {
 
         assertThat(sessions.findById(sessionId).orElseThrow().getStatus().name()).isEqualTo("ACTIVE");
         assertThat(sessions.findById(sessionId).orElseThrow().getEndTime()).isEqualTo(END.plusSeconds(3600));
+        assertThat(reminders.findBySessionIdAndEndTimeSnapshot(sessionId, END.plusSeconds(3600))).isPresent();
         assertThat(value("select status from parking_orders where merchant_order_id = ?", merchantOrderId))
                 .isEqualTo("PAID");
         assertThat(jdbc.queryForList("select old_status || '>' || new_status from status_history"
