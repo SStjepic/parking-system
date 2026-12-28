@@ -57,7 +57,7 @@ public class BankCallbackService {
             throw BankCallbackException.unauthorized();   // stale or replayed message
         }
 
-        String expected = signer.sign(properties.hmacKey(), h.timestamp(), "POST", rawPathAndQuery, body);
+        String expected = signer.sign(properties.hmacKeyBytes(), h.timestamp(), "POST", rawPathAndQuery, body);
         boolean signatureValid = signer.matches(expected, h.signature());
         boolean merchantValid = properties.merchantId().equals(h.merchantId());
         if (!signatureValid || !merchantValid) {

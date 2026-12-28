@@ -65,8 +65,11 @@ Out:
   in deployment.
 - `PSP_BANK_MERCHANT_ID` identifies the PSP's Bank integration; it is separate
   from the merchant seller tax ID.
-- `PSP_BANK_HMAC_KEY` must be the 32-byte value, not a generated random string,
-  and must match the key stored for `MRC-DEV-PSP` in the Bank.
+- `PSP_BANK_HMAC_KEY` must be the Base64-encoded 32-byte key issued by the
+  Bank for the configured merchant. The PSP decodes it and uses the resulting
+  raw key bytes for Bank requests and callbacks.
+- PSP → Parking webhook secrets use a separate format and remain UTF-8 strings;
+  they are not decoded as Base64.
 - `PSP_BANK_BASE_URL` is server-to-server only.
 - Card PAN, expiry and CVV go only to the Bank and must never reach Parking or logs.
 
@@ -84,12 +87,13 @@ Local Docker defaults:
 ```dotenv
 PSP_BANK_BASE_URL=http://bank-backend:8081
 PSP_BANK_MERCHANT_ID=MRC-DEV-PSP
-PSP_BANK_HMAC_KEY=dev-only-hmac-psp-key-32-bytes!!
+PSP_BANK_HMAC_KEY=<base64-key-issued-by-bank>
 PSP_BANK_ALLOWED_REDIRECT_ORIGIN=http://localhost:5171
 ```
 
-The full HMAC key in local Bank configuration is Base64-encoded; the PSP uses
-the decoded 32-byte text. Do not commit deployment secrets.
+Use the Base64-encoded key returned by Bank onboarding without changing it.
+The PSP decodes it to the exact 32 key bytes used by the Bank. Do not commit
+deployment secrets.
 
 ## How to try it locally
 

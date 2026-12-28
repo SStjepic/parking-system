@@ -88,6 +88,12 @@ export function CheckoutPage() {
         // Nothing was created, so the same key is reused when the user confirms the new price.
         setQuote({ ...currentQuote, price: error.body.price });
         setNotice({ text: `Cena je promenjena na ${formatMoney(error.body.price)}. Proverite je i ponovo platite.` });
+      } else if (error.status === 409 && error.message === "This vehicle already has an active parking session") {
+        setNotice({
+          text: "Ovo vozilo već ima aktivan parking. Otvorite njegove detalje da biste ga produžili.",
+          home: true,
+          activeSession: true,
+        });
       } else if (error.status === 503) {
         setNotice({ text: "Servis za plaćanje nije dostupan, pokušajte ponovo." });
       } else if ([400, 404, 409].includes(error.status)) {
@@ -181,7 +187,7 @@ export function CheckoutPage() {
               <p>{notice.text}</p>
               {notice.home && (
                 <Link to="/" className="underline">
-                  Nazad na početnu
+                  {notice.activeSession ? "Prikaži aktivni parking" : "Nazad na početnu"}
                 </Link>
               )}
               {notice.startOver && (
@@ -196,14 +202,16 @@ export function CheckoutPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={pay}
-            disabled={!canPay}
-            className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
-          >
-            {submitting ? "Pokretanje plaćanja…" : "Plati"}
-          </button>
+          {!notice?.activeSession && (
+            <button
+              type="button"
+              onClick={pay}
+              disabled={!canPay}
+              className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
+            >
+              {submitting ? "Pokretanje plaćanja…" : "Plati"}
+            </button>
+          )}
         </div>
       )}
     </section>

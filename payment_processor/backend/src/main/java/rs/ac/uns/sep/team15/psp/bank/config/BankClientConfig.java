@@ -17,6 +17,7 @@ public class BankClientConfig {
         requireText("psp.bank.base-url", props.baseUrl());
         requireText("psp.bank.merchant-id", props.merchantId());
         requireText("psp.bank.hmac-key", props.hmacKey());
+        props.hmacKeyBytes();
         requireText("psp.bank.allowed-redirect-origin", props.allowedRedirectOrigin());
         // PCI DSS req. 4: HMAC authenticates a message but does not encrypt it, so TLS is mandatory.
         if (!props.allowInsecureHttp() && !props.baseUrl().startsWith("https://")) {

@@ -68,12 +68,12 @@ Configure:
 | --- | --- | --- |
 | `PSP_BANK_BASE_URL` | `http://bank-backend:8081` | PSP outbound HTTP client |
 | `PSP_BANK_MERCHANT_ID` | `MRC-DEV-PSP` | X-Merchant-Id |
-| `PSP_BANK_HMAC_KEY` | 32-byte PSP HMAC key | PSP and Bank signature verification |
+| `PSP_BANK_HMAC_KEY` | Base64-encoded 32-byte Bank-issued key | PSP and Bank signature verification |
 | `PSP_BANK_ALLOWED_REDIRECT_ORIGIN` | `http://localhost:5171` | Bank form redirect origin |
 
-The Bank stores an encrypted, Base64-encoded HMAC key. The PSP uses the
-corresponding decoded 32-byte key. The merchant ID and key must belong to the
-same Bank merchant record.
+The Bank stores an encrypted, Base64-encoded HMAC key. Configure that exact
+Base64 value in the PSP; it decodes the key to raw bytes for Bank requests and
+callbacks. The merchant ID and key must belong to the same Bank merchant record.
 
 ## PSP → Parking
 

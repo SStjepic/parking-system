@@ -62,7 +62,7 @@ public class BankPaymentClient {
         byte[] body = serialize(request);
         URI uri = UriComponentsBuilder.fromUriString(properties.baseUrl()).path(PAYMENTS_PATH).build().toUri();
         String timestamp = String.valueOf(clock.instant().getEpochSecond());
-        String signature = signer.sign(properties.hmacKey(), timestamp, "POST", uri.getRawPath(), body);
+        String signature = signer.sign(properties.hmacKeyBytes(), timestamp, "POST", uri.getRawPath(), body);
 
         BankInitResponse response;
         try {
@@ -140,7 +140,7 @@ public class BankPaymentClient {
         URI uri = UriComponentsBuilder.fromUriString(properties.baseUrl()).path(path).build().toUri();
         byte[] body = serialize(new BankReversalRequest("PARKING_REFUND"));
         String timestamp = String.valueOf(clock.instant().getEpochSecond());
-        String signature = signer.sign(properties.hmacKey(), timestamp, "POST", uri.getRawPath(), body);
+        String signature = signer.sign(properties.hmacKeyBytes(), timestamp, "POST", uri.getRawPath(), body);
 
         BankReversalResponse response;
         try {
