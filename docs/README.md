@@ -93,7 +93,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0026: Use static Serbian mobile content and normal development database initialization](decisions/0026-serbian-mobile-content-and-development-data.md)
 - [0027: Merchant API keys and signed webhooks between merchants and the PSP](decisions/0027-parking-psp-authentication.md) (Proposed)
 - [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
-- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md)
+- [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Accepted)
 - [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
 
 ### API contracts
@@ -103,12 +103,12 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank customer authentication and self-service API](api/bank-customer.md) (implemented; authentication page at `/customer`, customer data UI out of scope)
 - [Bank employee business, merchant and deposit operations API](api/bank-employee-operations.md) (implemented; used by the employee web portal)
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
-- [Parking → PSP: transaction initialization](api/parking-psp.md) (Draft; status query and refunds pending, see [open questions](open-questions.md))
-- [PSP → Parking: payment status webhook and return redirect](api/psp-parking.md) (Parking implemented; PSP sender pending)
+- [Parking → PSP: transaction initialization and full refund](api/parking-psp.md) (implemented for current bank-backed methods; status query remains open)
+- [PSP → Parking: signed payment/refund webhooks and return redirect](api/psp-parking.md) (Parking receiver and PSP outbox implemented)
 
 ### Features
 
-- [Parking sessions](features/parking-sessions.md) (student 3)
+- [Parking sessions, extensions and expiry reminders](features/parking-sessions.md) (student 3 KT1; student 2 KO)
 - [Bank card payments](features/bank-card-payment.md) (student 2)
 - [Bank business customer and PSP merchant onboarding](features/bank-business-and-psp-onboarding.md) (student 2)
 - [Bank personal account opening and card issuance](features/bank-personal-account-and-card-issuance.md) (student 2)

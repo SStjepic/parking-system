@@ -1,4 +1,4 @@
-# PSP → Parking: payment status webhook and return redirect
+# PSP → Parking: signed payment/refund webhooks and return redirect
 
 - **Provider:** Parking (any PSP client provides the same endpoint and pages)
 - **Consumer(s):** PSP

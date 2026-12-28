@@ -53,6 +53,6 @@ The first rule says extend, the second says it can't. Refusing punishes a user w
   - Paid after `endTime` → `REFUND_PENDING`.
   - The webhook and the expiry job concurrently on one session → extended exactly once, whichever commits first.
   - The extended end already in the past (decision 4): `EXPIRED → ACTIVE → EXPIRED`, `endTime` moved.
-- The sequence diagram for special case 7 (open question in `docs/open-questions.md`) shows the reopen path.
+- The special-case-7 sequence diagram is in [the parking sessions feature doc](../features/parking-sessions.md#extensions-and-expiry-reminders-built-f7f8).
 - Users can see a session go from history back to active. The UI already derives "active" from `endTime`, so no UI rule changes.
 - The user may have been fined between `oldEnd` and the reopen. That's outside the system, but worth a sentence when this is presented.

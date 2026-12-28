@@ -42,12 +42,13 @@ FAILED | CANCELLED ──success──► REFUND_PENDING
 ```
 PENDING_PAYMENT ──INITIAL order PAID──► ACTIVE ──endTime passes──► EXPIRED
 PENDING_PAYMENT ──INITIAL order FAILED / CANCELLED──► CANCELLED
+EXPIRED ──extension PAID before old endTime (ADR 0029)──► ACTIVE
 ```
 
-- `EXPIRED` and `CANCELLED` are terminal. A session never goes back to `ACTIVE`.
+- `CANCELLED` is terminal. `EXPIRED` can return to `ACTIVE` only for the paid-before-expiry extension case in [ADR 0029](0029-extension-paid-before-expiry.md).
 - On activation, `startTime` is the PSP's reported success time (from the signed webhook or status query), clamped to `[order createdAt, time received]`. `endTime = startTime + durationMin`. A webhook delivered late by PSP retries doesn't shift the paid time. If the paid time has already passed when the success arrives, the session goes straight to `EXPIRED` and the history records both changes.
 - A `PAID` initial order whose session can't become `ACTIVE` goes to `REFUND_PENDING`. That happens when the session was already cancelled, or when the vehicle has an overlapping active session.
-- An `EXTENSION` order moves `endTime` only when it becomes `PAID`, and only if it was confirmed before the current `endTime`. Otherwise it goes to `REFUND_PENDING` (special case 7, student 2).
+- An `EXTENSION` order moves `endTime` only when it becomes `PAID`. Per [ADR 0029](0029-extension-paid-before-expiry.md), a payment made before the old `endTime` can reopen an `EXPIRED` session after overlap checks; payment made too late or an overlap requires a full refund (special case 7, student 2).
 
 ### Time decides whether a session is active
 

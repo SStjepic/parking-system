@@ -13,8 +13,10 @@ import lombok.RequiredArgsConstructor;
 import rs.ac.uns.sep.team15.parkingsystem.auth.AuthenticatedUser;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutResponse;
+import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionQuoteRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.service.CheckoutService;
+import rs.ac.uns.sep.team15.parkingsystem.zone.dto.QuoteResponse;
 
 @RestController
 @RequestMapping("/api/sessions")
@@ -34,5 +36,11 @@ public class CheckoutController {
     CheckoutResponse extend(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
                             @Valid @RequestBody ExtensionRequest request) {
         return checkoutService.extend(user.id(), id, request);
+    }
+
+    @PostMapping("/{id}/extension-quotes")
+    QuoteResponse extensionQuote(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+                                 @Valid @RequestBody ExtensionQuoteRequest request) {
+        return checkoutService.extensionQuote(user.id(), id, request);
     }
 }

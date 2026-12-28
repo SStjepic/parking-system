@@ -22,6 +22,7 @@ import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspClient;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspTransaction;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutResponse;
+import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionQuoteRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderType;
@@ -37,7 +38,9 @@ import rs.ac.uns.sep.team15.parkingsystem.vehicle.Vehicle;
 import rs.ac.uns.sep.team15.parkingsystem.vehicle.VehicleRepository;
 import rs.ac.uns.sep.team15.parkingsystem.zone.ParkingZone;
 import rs.ac.uns.sep.team15.parkingsystem.zone.ParkingZoneRepository;
+import rs.ac.uns.sep.team15.parkingsystem.zone.PriceQuote;
 import rs.ac.uns.sep.team15.parkingsystem.zone.PricingService;
+import rs.ac.uns.sep.team15.parkingsystem.zone.dto.QuoteResponse;
 
 /**
  * ADR 0009: save the order, call the PSP outside any transaction, then record the PSP's answer.
@@ -83,6 +86,19 @@ public class CheckoutService {
             return new CheckoutResponse(order.sessionId(), order.merchantOrderId(), order.status(), null);
         }
         return initPayment(order, userId);
+    }
+
+    public QuoteResponse extensionQuote(UUID userId, UUID sessionId, ExtensionQuoteRequest request) {
+        return transactions.execute(tx -> {
+            ParkingSession session = sessions.findByIdAndUserId(sessionId, userId)
+                    .orElseThrow(() -> new NotFoundException("Session not found"));
+            Instant now = Instant.now(clock);
+            validateExtension(session, sessionId, request.durationMin(), now);
+            ParkingZone zone = session.getZone();
+            PriceQuote quote = pricing.price(zone, session.getEndTime(), request.durationMin());
+            return new QuoteResponse(zone.getId(), request.durationMin(), quote.price(), quote.tariff().getId(),
+                    session.getEndTime());
+        });
     }
 
     /** Also the seam for extension orders (F7). {@code actorUserId} is the user who asked to pay. */
@@ -142,22 +158,8 @@ public class CheckoutService {
         }
 
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
-        if (session.getStatus() != SessionStatus.ACTIVE || !session.getEndTime().isAfter(now)) {
-            throw new ConflictException(EXTENSION_NOT_ACTIVE);
-        }
         ParkingZone zone = session.getZone();
-        if (!zone.isExtensionAllowed()) {
-            throw new BadRequestException(EXTENSION_NOT_ALLOWED);
-        }
-        zone.requireAllowedDuration(request.durationMin());
-        if (orders.existsBySessionIdAndTypeAndStatusIn(sessionId, OrderType.EXTENSION,
-                Set.of(OrderStatus.CREATED, OrderStatus.PENDING_PAYMENT, OrderStatus.REFUND_PENDING))) {
-            throw new ConflictException(EXTENSION_PENDING);
-        }
-        if (orders.countBySessionIdAndTypeAndStatus(sessionId, OrderType.EXTENSION, OrderStatus.PAID)
-                >= zone.getMaxExtensions()) {
-            throw new ConflictException(EXTENSION_LIMIT);
-        }
+        validateExtension(session, sessionId, request.durationMin(), now);
         Money price = pricing.price(zone, session.getEndTime(), request.durationMin()).price();
         if (!price.equals(request.expectedPrice())) {
             throw new PriceChangedException(price);
@@ -169,6 +171,25 @@ public class CheckoutService {
         history.save(order.creationHistory("EXTENSION_CHECKOUT", user));
         log.info("Extension order {} created, {} {}", order.getMerchantOrderId(), price.amount(), price.currency());
         return OrderSnapshot.of(order);
+    }
+
+    private void validateExtension(ParkingSession session, UUID sessionId, int durationMin, Instant now) {
+        if (session.getStatus() != SessionStatus.ACTIVE || !session.getEndTime().isAfter(now)) {
+            throw new ConflictException(EXTENSION_NOT_ACTIVE);
+        }
+        ParkingZone zone = session.getZone();
+        if (!zone.isExtensionAllowed()) {
+            throw new BadRequestException(EXTENSION_NOT_ALLOWED);
+        }
+        zone.requireAllowedDuration(durationMin);
+        if (orders.existsBySessionIdAndTypeAndStatusIn(sessionId, OrderType.EXTENSION,
+                Set.of(OrderStatus.CREATED, OrderStatus.PENDING_PAYMENT, OrderStatus.REFUND_PENDING))) {
+            throw new ConflictException(EXTENSION_PENDING);
+        }
+        if (orders.countBySessionIdAndTypeAndStatus(sessionId, OrderType.EXTENSION, OrderStatus.PAID)
+                >= zone.getMaxExtensions()) {
+            throw new ConflictException(EXTENSION_LIMIT);
+        }
     }
 
     private OrderSnapshot insert(UUID userId, CheckoutRequest request) {

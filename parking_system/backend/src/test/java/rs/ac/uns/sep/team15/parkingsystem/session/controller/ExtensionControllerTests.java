@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -98,6 +99,54 @@ class ExtensionControllerTests {
     @AfterEach
     void tearDown() {
         TestSessions.deleteAll(jdbc);
+    }
+
+    @Test
+    void extensionQuoteUsesCurrentEndTimeForTariffAndDoesNotSaveAnything() throws Exception {
+        UUID sessionId = activeSession(alice.id(), car, GREEN);
+        Instant endTime = NOW.plusSeconds(1800);
+
+        quoteExtension(alice, sessionId, 60)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.zoneId").value(GREEN.toString()))
+                .andExpect(jsonPath("$.durationMin").value(60))
+                .andExpect(jsonPath("$.price.amount").value("70.00"))
+                .andExpect(jsonPath("$.startsAt").value(endTime.toString()));
+
+        assertThat(orders.count()).isZero();
+        verifyNoInteractions(pspClient);
+    }
+
+    @Test
+    void extensionQuoteRejectsDisabledZoneAndInvalidDuration() throws Exception {
+        UUID redSession = activeSession(alice.id(), car, UUID.fromString("a0000000-0000-4000-8000-000000000001"));
+        quoteExtension(alice, redSession, 60).andExpect(status().isBadRequest());
+
+        UUID greenSession = activeSession(alice.id(), car, GREEN);
+        quoteExtension(alice, greenSession, 240).andExpect(status().isBadRequest());
+
+        assertThat(orders.count()).isZero();
+        verifyNoInteractions(pspClient);
+    }
+
+    @Test
+    void extensionQuoteHidesAnotherUsersSession() throws Exception {
+        UUID sessionId = activeSession(bob.id(), bobCar, GREEN);
+
+        quoteExtension(alice, sessionId, 60).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void extensionQuoteRequiresLoginAndCsrf() throws Exception {
+        UUID sessionId = activeSession(alice.id(), car, GREEN);
+        String body = "{\"durationMin\":60}";
+
+        mvc.perform(post("/api/sessions/{id}/extension-quotes", sessionId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/sessions/{id}/extension-quotes", sessionId).with(alice.login())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -210,6 +259,11 @@ class ExtensionControllerTests {
     private ResultActions extension(TestUser user, UUID sessionId, String body) throws Exception {
         return mvc.perform(post("/api/sessions/{id}/extensions", sessionId).with(user.login()).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions quoteExtension(TestUser user, UUID sessionId, int durationMin) throws Exception {
+        return mvc.perform(post("/api/sessions/{id}/extension-quotes", sessionId).with(user.login()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"durationMin\":" + durationMin + "}"));
     }
 
     private static String request(int durationMin, String amount, UUID key) {

@@ -1,9 +1,9 @@
-# Parking → PSP: transaction initialization
+# Parking → PSP: transaction initialization and full refund
 
 - **Provider:** PSP
 - **Consumer(s):** Parking (any PSP client integrates the same way)
 - **Status:** Transaction initialization and the asynchronous full-refund request are implemented for the PSP's current bank-backed methods. Merchant status queries are also implemented.
-- **Owners:** PSP: student 1 (confirm); Parking: student 3
+- **Owners:** PSP: student 1 (confirm); Parking: student 3; extension consumer: student 2
 - **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (credentials), [ADR 0003](../decisions/0003-idempotent-transaction-init.md) (idempotent init), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses), [ADR 0029](../decisions/0029-extension-paid-before-expiry.md) (late extension confirmation and refund)
 
 ## Flow
