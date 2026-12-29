@@ -34,7 +34,8 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public class ParkingWebhookOutbox {
 
-    private static final String EVENT_TYPE = "PAYMENT";
+    private static final String PAYMENT_EVENT = "PAYMENT";
+    private static final String REFUND_EVENT = "REFUND";
     // Placeholder so the NOT IN list is never empty.
     private static final UUID NO_MERCHANT = new UUID(0L, 0L);
 
@@ -57,14 +58,14 @@ public class ParkingWebhookOutbox {
         if (!status.isFinal()) {
             throw new IllegalStateException("Webhook is sent only for final statuses, got " + status);
         }
-        if (repository.existsByTransactionIdAndReportedStatus(tx.getId(), status)) {
+        if (repository.existsByTransactionIdAndEventTypeAndReportedStatus(tx.getId(), PAYMENT_EVENT, status.name())) {
             return;   // already reported; the unique constraint backs this check up
         }
 
         UUID eventId = UUID.randomUUID();
         MerchantWebhookPayload payload = new MerchantWebhookPayload(
                 eventId.toString(),
-                EVENT_TYPE,
+                PAYMENT_EVENT,
                 tx.getMerchantOrderId(),
                 tx.getId().toString(),
                 status.name(),
@@ -75,7 +76,34 @@ public class ParkingWebhookOutbox {
                 status == TransactionStatus.SUCCESS ? globalTransactionId : null);
 
         repository.save(MerchantWebhookEvent.create(
-                eventId, tx.getId(), tx.getMerchantId(), status, serialize(payload), clock.instant()));
+                eventId, tx.getId(), tx.getMerchantId(), PAYMENT_EVENT, status.name(),
+                serialize(payload), clock.instant()));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueueRefund(PspTransaction tx, String globalTransactionId, Instant occurredAt) {
+        if (tx.getStatus() != TransactionStatus.SUCCESS) {
+            throw new IllegalStateException("Refund webhook requires a successful transaction");
+        }
+        if (repository.existsByTransactionIdAndEventTypeAndReportedStatus(tx.getId(), REFUND_EVENT, "REFUNDED")) {
+            return;
+        }
+
+        UUID eventId = UUID.randomUUID();
+        MerchantWebhookPayload payload = new MerchantWebhookPayload(
+                eventId.toString(),
+                REFUND_EVENT,
+                tx.getMerchantOrderId(),
+                tx.getId().toString(),
+                "REFUNDED",
+                transactionMapper.formatAmount(tx),
+                tx.getCurrency(),
+                occurredAt.toString(),
+                tx.getPaymentMethod() == null ? null : tx.getPaymentMethod().name(),
+                globalTransactionId);
+
+        repository.save(MerchantWebhookEvent.create(eventId, tx.getId(), tx.getMerchantId(), REFUND_EVENT,
+                "REFUNDED", serialize(payload), clock.instant()));
     }
 
     /** Claims due events in a short transaction. The HTTP calls happen afterwards, outside it. */

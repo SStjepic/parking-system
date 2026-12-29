@@ -24,6 +24,7 @@ import org.springframework.web.client.RestClient;
 import rs.ac.uns.sep.team15.parkingsystem.common.Money;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.InternalServerErrorException;
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.ServiceUnavailableException;
+import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspRefundAcknowledgement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +44,7 @@ class PspClientTests {
 
     static final String KEY = "psp_sk_test-key";
     private static final String URL = "http://psp.test/api/merchant/transactions";
+    private static final String REFUND_URL = URL + "/" + "3f2c9a6e-8d1b-4c3e-9f4a-2b7d5e1c0a9f" + "/refund";
     private static final UUID ORDER = UUID.fromString("3f2c9a6e-8d1b-4c3e-9f4a-2b7d5e1c0a9f");
     private static final Money AMOUNT = new Money(new BigDecimal("300.00"), "RSD");
     private static final Instant CREATED_AT = Instant.parse("2027-01-18T16:30:00.123Z");
@@ -99,6 +101,43 @@ class PspClientTests {
 
         assertThat(transaction).isEqualTo(
                 new PspTransaction("psp-1", PspTransactionStatus.CREATED, "http://localhost:5173/pay/abc"));
+    }
+
+    @Test
+    void requestsAnIdempotentFullRefundWithoutSendingClientControlledAmount() {
+        server.expect(requestTo(REFUND_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer " + KEY))
+                .andExpect(header("Accept", MediaType.APPLICATION_JSON_VALUE))
+                .andRespond(withStatus(HttpStatus.ACCEPTED).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"merchantOrderId\":\"" + ORDER + "\",\"status\":\"PENDING\"}"));
+
+        assertThat(client.requestRefund(ORDER))
+                .isEqualTo(new PspRefundAcknowledgement(ORDER.toString(), "PENDING"));
+    }
+
+    @Test
+    void acceptsAlreadyCompletedRefundAndClassifiesTimeoutAsRetryable() {
+        server.expect(requestTo(REFUND_URL))
+                .andRespond(withSuccess("{\"merchantOrderId\":\"" + ORDER + "\",\"status\":\"REFUNDED\"}",
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo(REFUND_URL)).andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThat(client.requestRefund(ORDER).status()).isEqualTo("REFUNDED");
+        assertThatThrownBy(() -> client.requestRefund(ORDER)).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsRefundResponseForAnotherOrderOrUnsupportedStatus() {
+        server.expect(requestTo(REFUND_URL))
+                .andRespond(withSuccess("{\"merchantOrderId\":\"" + UUID.randomUUID()
+                        + "\",\"status\":\"PENDING\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(REFUND_URL))
+                .andRespond(withSuccess("{\"merchantOrderId\":\"" + ORDER + "\",\"status\":\"FAILED\"}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.requestRefund(ORDER)).isInstanceOf(InternalServerErrorException.class);
+        assertThatThrownBy(() -> client.requestRefund(ORDER)).isInstanceOf(InternalServerErrorException.class);
     }
 
     @Test

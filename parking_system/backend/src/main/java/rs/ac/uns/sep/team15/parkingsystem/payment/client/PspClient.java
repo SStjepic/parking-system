@@ -21,6 +21,7 @@ import rs.ac.uns.sep.team15.parkingsystem.common.exception.InternalServerErrorEx
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.ServiceUnavailableException;
 import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspInitRequest;
 import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspInitResponse;
+import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspRefundAcknowledgement;
 
 /**
  * Parking → PSP (docs/api/parking-psp.md). Never logs or puts into a message the API key, the header or a body.
@@ -105,6 +106,40 @@ public class PspClient {
         } catch (RestClientException e) {
             throw new ServiceUnavailableException("PSP status unavailable for order " + merchantOrderId, e);
         }
+    }
+
+    public PspRefundAcknowledgement requestRefund(UUID merchantOrderId) {
+        if (apiKey.isBlank()) {
+            throw new InternalServerErrorException("PSP_API_KEY is not set");
+        }
+        String orderId = merchantOrderId.toString();
+        PspRefundAcknowledgement response;
+        try {
+            response = restClient.post()
+                    .uri("/api/merchant/transactions/{merchantOrderId}/refund", orderId)
+                    .headers(headers -> headers.setBearerAuth(apiKey))
+                    .accept(MediaType.APPLICATION_JSON)
+                    .exchange((req, res) -> {
+                        int status = res.getStatusCode().value();
+                        if (status == 200 || status == 202) {
+                            return res.bodyTo(PspRefundAcknowledgement.class);
+                        }
+                        if (status >= 500 || status == 429 || status == 408) {
+                            throw new ServiceUnavailableException("PSP answered " + status + " for refund " + orderId);
+                        }
+                        throw new InternalServerErrorException("PSP rejected refund request for order " + orderId);
+                    });
+        } catch (ResourceAccessException e) {
+            throw new ServiceUnavailableException("PSP unreachable for refund order " + orderId, e);
+        } catch (RestClientException e) {
+            throw new InternalServerErrorException("Unreadable PSP refund response for order " + orderId, e);
+        }
+        if (response == null || !orderId.equals(response.merchantOrderId())
+                || !"PENDING".equals(response.status()) && !"REFUNDED".equals(response.status())) {
+            throw new InternalServerErrorException("PSP refund response for order " + orderId
+                    + " breaks the contract");
+        }
+        return response;
     }
 
     private static PspTransaction check(PspInitResponse response, String orderId, Money amount) {

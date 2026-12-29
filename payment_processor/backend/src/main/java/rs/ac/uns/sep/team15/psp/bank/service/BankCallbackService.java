@@ -57,7 +57,7 @@ public class BankCallbackService {
             throw BankCallbackException.unauthorized();   // stale or replayed message
         }
 
-        String expected = signer.sign(properties.hmacKey(), h.timestamp(), "POST", rawPathAndQuery, body);
+        String expected = signer.sign(properties.hmacKeyBytes(), h.timestamp(), "POST", rawPathAndQuery, body);
         boolean signatureValid = signer.matches(expected, h.signature());
         boolean merchantValid = properties.merchantId().equals(h.merchantId());
         if (!signatureValid || !merchantValid) {
@@ -84,8 +84,9 @@ public class BankCallbackService {
         if (!properties.merchantId().equals(p.merchantId())) {
             throw BankCallbackException.badRequest("Unknown merchantId");
         }
-        if (p.status() == BankPaymentStatus.RESERVED && isBlank(p.globalTransactionId())) {
-            throw BankCallbackException.badRequest("globalTransactionId is required for RESERVED");
+        if ((p.status() == BankPaymentStatus.RESERVED || p.status() == BankPaymentStatus.REVERSED)
+                && isBlank(p.globalTransactionId())) {
+            throw BankCallbackException.badRequest("globalTransactionId is required for this status");
         }
     }
 

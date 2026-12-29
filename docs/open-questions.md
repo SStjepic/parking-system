@@ -6,8 +6,10 @@ These are unresolved design questions and known gaps. When one is resolved, dele
 
 Initialization is drafted in [api/parking-psp.md](api/parking-psp.md), and the payment status webhook and return redirect in [api/psp-parking.md](api/psp-parking.md). Credentials and signing are in [ADR 0027](decisions/0027-parking-psp-authentication.md).
 
-- **Agreement:** initialization is implemented in Parking and the PSP. The PSP-to-Parking webhook contract remains pending its sender-side implementation and final team agreement. ADR 0027 `Proposed` also needs confirmation for local and production credentials.
-- **Refund request:** the sequence diagrams send "Zahtev za refund", but its contract is undefined. Proposed shape: a full refund only, `POST /api/merchant/transactions/{merchantOrderId}/refund`, asynchronous, with the outcome sent as a new webhook event type in `psp-parking.md`. Affects: students 2, 3, 4 and all payment methods.
+The full-refund request and signed `REFUND/REFUNDED` outcome are now defined in those API contracts. The PSP uses its existing bank-backed reversal API for `CARD` and `QR`; method-specific refund handlers for plugins that do not exist yet are not part of this agreement.
+
+- **Agreement:** initialization is implemented in Parking and the PSP. The PSP-to-Parking payment and refund webhook contract still needs final team agreement. ADR 0027 `Proposed` also needs confirmation for local and production credentials.
+- **Status query:** the parking system must be able to ask the PSP for a transaction's final status (special cases 2 and 5). Proposed shape: `GET /api/merchant/transactions/{merchantOrderId}` with the same API key. It is keyed by `merchantOrderId`, because `globalTransactionId` exists only after a successful bank payment. Affects: student 3, student 4.
 
 ## Parking
 
@@ -47,7 +49,6 @@ Initialization is drafted in [api/parking-psp.md](api/parking-psp.md), and the p
 
 ## Other
 
-- No sequence diagram exists for parking extension, including payment confirmed after the session has already expired. The spec requires this rule to be justified with a sequence diagram. Affects: student 2.
 - The editable `.drawio` source of the diagrams lives outside the repo. Commit it to `docs/diagrams/`.
 - Account, IPS and authentication now use the customer pipeline; first password change and MFA enrollment stay on `/customer`. The native app has no mock mode or enrollment QR.
 - Physical-device camera, SecureStore and reachable API/web URLs require device verification. Metro tunneling does not expose the bank API.

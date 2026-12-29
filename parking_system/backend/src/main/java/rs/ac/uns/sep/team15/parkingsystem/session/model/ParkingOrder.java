@@ -145,6 +145,13 @@ public class ParkingOrder {
         return row;
     }
 
+    public StatusHistory refundConfirmed(String reason, Instant now) {
+        if (status != OrderStatus.REFUND_PENDING) {
+            throw new IllegalStateException("Order " + id + ": refund confirmation needs REFUND_PENDING, not " + status);
+        }
+        return changeStatus(OrderStatus.REFUNDED, reason, null, now);
+    }
+
     private void recordPayment(String pspTransactionId, Instant paidAt) {
         if (this.pspTransactionId == null) {
             this.pspTransactionId = pspTransactionId;

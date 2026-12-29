@@ -1,4 +1,5 @@
 #!/bin/sh
+# Keep LF line endings: this script is bind-mounted and run by Linux /bin/sh.
 set -eu
 
 : "${BANK_DB_RUNTIME_PASSWORD:?BANK_DB_RUNTIME_PASSWORD is required}"

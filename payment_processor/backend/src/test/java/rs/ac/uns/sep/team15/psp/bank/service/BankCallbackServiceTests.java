@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,9 @@ class BankCallbackServiceTests {
     private static final Instant NOW = Instant.parse("2026-04-01T10:00:00Z");
     private static final String PATH = "/api/bank/callback?source=bank";
     private static final String EVENT_ID = "event-123";
+    private static final String HMAC_KEY = "0123456789abcdef0123456789abcdef";
+    private static final String ENCODED_HMAC_KEY = Base64.getEncoder()
+            .encodeToString(HMAC_KEY.getBytes(StandardCharsets.UTF_8));
     private static final byte[] BODY = "trusted callback bytes".getBytes(StandardCharsets.UTF_8);
 
     @Test
@@ -102,7 +106,7 @@ class BankCallbackServiceTests {
 
     private static final class Fixture {
         private final BankProperties properties = new BankProperties("https://bank.example", "bank-merchant",
-                "shared-secret", "https://psp.example", false, Duration.ofSeconds(2), Duration.ofSeconds(5),
+                ENCODED_HMAC_KEY, "https://psp.example", false, Duration.ofSeconds(2), Duration.ofSeconds(5),
                 Duration.ofMinutes(5));
         private final HmacSigner signer = new HmacSigner();
         private final ObjectMapper mapper = mock(ObjectMapper.class);
@@ -112,7 +116,7 @@ class BankCallbackServiceTests {
 
         private BankCallbackHeaders headers(String merchantId, String eventId, Instant timestamp) {
             String timestampHeader = Long.toString(timestamp.getEpochSecond());
-            String signature = signer.sign(properties.hmacKey(), timestampHeader, "POST", PATH, BODY);
+            String signature = signer.sign(properties.hmacKeyBytes(), timestampHeader, "POST", PATH, BODY);
             return new BankCallbackHeaders(merchantId, timestampHeader, signature, eventId);
         }
     }

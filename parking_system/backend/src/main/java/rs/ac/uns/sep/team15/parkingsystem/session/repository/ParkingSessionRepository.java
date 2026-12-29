@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,7 +10,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import jakarta.persistence.LockModeType;
 
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingSession;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.SessionStatus;
@@ -55,4 +58,15 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSession, 
 
     @EntityGraph(attributePaths = {"zone", "vehicle"})
     Optional<ParkingSession> findByIdAndUserId(UUID id, UUID userId);
+
+    @EntityGraph(attributePaths = {"user", "zone", "vehicle"})
+    @Query("select s from ParkingSession s where s.id in :ids")
+    List<ParkingSession> findAllWithReminderDetails(Collection<UUID> ids);
+
+    @Query("select s.vehicle.id from ParkingSession s where s.id = :id and s.user.id = :userId")
+    Optional<UUID> findVehicleIdByIdAndUserId(UUID id, UUID userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"zone", "zone.tariffs"})
+    Optional<ParkingSession> findLockedByIdAndUserId(UUID id, UUID userId);
 }

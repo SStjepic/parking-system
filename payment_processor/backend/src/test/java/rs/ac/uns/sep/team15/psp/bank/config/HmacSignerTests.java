@@ -29,4 +29,15 @@ class HmacSignerTests {
         assertThat(signer.sign("shared-secret", "1700000000", "POST", "/payments", body))
                 .isNotEqualTo(signature);
     }
+
+    @Test
+    void signsRawKeyBytesWithoutChangingStringKeyBehavior() {
+        HmacSigner signer = new HmacSigner();
+        byte[] key = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+        byte[] body = "callback".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(signer.sign(key, "1700000000", "POST", "/callback", body))
+                .isEqualTo(signer.sign(new String(key, StandardCharsets.UTF_8), "1700000000", "POST", "/callback",
+                        body));
+    }
 }

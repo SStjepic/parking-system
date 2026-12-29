@@ -15,11 +15,11 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import rs.ac.uns.sep.team15.psp.bank.model.MerchantWebhookEvent;
 import rs.ac.uns.sep.team15.psp.bank.model.WebhookEventStatus;
-import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
 
 public interface MerchantWebhookEventRepository extends JpaRepository<MerchantWebhookEvent, UUID> {
 
-    boolean existsByTransactionIdAndReportedStatus(UUID transactionId, TransactionStatus reportedStatus);
+    boolean existsByTransactionIdAndEventTypeAndReportedStatus(UUID transactionId, String eventType,
+                                                                String reportedStatus);
 
     /**
      * Step 1 of claiming: picks due events fairly. No merchant contributes more than

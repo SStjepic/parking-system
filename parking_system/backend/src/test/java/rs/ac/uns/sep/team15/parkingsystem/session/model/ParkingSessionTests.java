@@ -1,6 +1,7 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.model;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -66,6 +67,49 @@ class ParkingSessionTests {
         assertThatThrownBy(() -> session.cancel("X", NOW)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> session.activate(NOW, 120, "X", NOW)).isInstanceOf(IllegalStateException.class);
         assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(3600));
+    }
+
+    @Test
+    void extensionAddsPaidTimeToAnActiveSessionWithoutChangingItsStatus() {
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+
+        Optional<StatusHistory> history = session.extend(CREATED_AT.plusSeconds(3599), 120, "EXTENSION_ORDER", NOW);
+
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session.getEndTime()).isEqualTo(CREATED_AT.plusSeconds(10800));
+        assertThat(history).isEmpty();
+    }
+
+    @Test
+    void extensionReopensExpiredSessionOnlyWhenPaidBeforeItsEnd() {
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+        Instant oldEnd = CREATED_AT.plusSeconds(3600);
+        session.expire("SESSION_ENDED", oldEnd);
+        Instant reopenedAt = oldEnd.plusSeconds(30);
+
+        StatusHistory history = session.extend(oldEnd.minusMillis(1), 120, "EXTENSION_ORDER", reopenedAt).orElseThrow();
+
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session.getEndTime()).isEqualTo(oldEnd.plusSeconds(7200));
+        assertThat(history.getOldStatus()).isEqualTo("EXPIRED");
+        assertThat(history.getNewStatus()).isEqualTo("ACTIVE");
+        assertThat(history.getReason()).isEqualTo("EXTENSION_ORDER");
+        assertThat(history.getChangedAt()).isEqualTo(reopenedAt);
+    }
+
+    @Test
+    void extensionRejectsInvalidStateDurationAndPaymentTimeWithoutMutation() {
+        assertThatThrownBy(() -> session.extend(CREATED_AT, 60, "EXTENSION_ORDER", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        session.activate(CREATED_AT, 60, "PSP_SUCCESS", NOW);
+        Instant oldEnd = CREATED_AT.plusSeconds(3600);
+
+        assertThatThrownBy(() -> session.extend(oldEnd, 60, "EXTENSION_ORDER", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> session.extend(oldEnd.minusSeconds(1), 0, "EXTENSION_ORDER", NOW))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session.getEndTime()).isEqualTo(oldEnd);
     }
 
     @Test

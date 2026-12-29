@@ -1,18 +1,19 @@
-# PSP → Parking: payment status webhook and return redirect
+# PSP → Parking: signed payment/refund webhooks and return redirect
 
 - **Provider:** Parking (any PSP client provides the same endpoint and pages)
 - **Consumer(s):** PSP
-- **Status:** Parking receiver and browser return page are implemented. PSP outbox sender and merchant webhook delivery remain pending.
+- **Status:** Parking receives payment and refund events; PSP's merchant webhook outbox delivers both asynchronously.
 - **Owners:** Parking: student 3; PSP: student 1 (confirm)
 - **Decisions:** [ADR 0027](../decisions/0027-parking-psp-authentication.md) (signing), [ADR 0005](../decisions/0005-status-notifications-outbox.md) (outbox), [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (how parking applies statuses)
 
 ## Flow
 
 1. Parking initializes a transaction and sends the buyer to the PSP ([Parking → PSP](parking-psp.md)).
-2. When the transaction reaches a final status, the PSP notifies parking by a signed webhook. Parking also reads the authenticated merchant status API to recover missing notifications.
-3. Once the buyer's payment ends, the PSP sends the browser back to parking's return page for the outcome. This is for display only.
+2. When the transaction reaches a final payment status, the PSP notifies parking by a signed webhook. Parking also reads the authenticated merchant status API to recover missing payment notifications.
+3. If parking requests a full refund, the PSP reverses the bank payment and sends a separate signed `REFUND/REFUNDED` webhook event after confirmation ([Parking → PSP](parking-psp.md#post-apimerchanttransactionstransactionidrefund)).
+4. Once the buyer's payment ends, the PSP sends the browser back to parking's return page for the outcome. This is for display only.
 
-Conventions (JSON, times, money, errors, changes) and the transaction statuses are defined in [Parking → PSP](parking-psp.md#common-conventions). This version covers the payment outcome only. Refund outcome events will be added with the refund contract (see [open questions](../open-questions.md)).
+Conventions (JSON, times, money, errors, changes) and the transaction statuses are defined in [Parking → PSP](parking-psp.md#common-conventions). This contract covers both final payment outcomes and the asynchronous result of the full-refund request.
 
 ## Responsibilities
 
@@ -20,7 +21,7 @@ PSP:
 
 1. Issue the client's webhook secret, show it once, and let the client regenerate it. Store it only encrypted at rest ([ADR 0027](../decisions/0027-parking-psp-authentication.md)).
 2. Store the client's `webhookUrl`, `successUrl`, `failedUrl` and `errorUrl` in its client configuration. Never take them from a request.
-3. Notify the client of every final payment status by a signed webhook, delivered at least once from an outbox, with retries, isolated per client.
+3. Notify the client of every final payment status and confirmed refund by a signed webhook, delivered at least once from an outbox, with retries, isolated per client.
 4. Send the buyer's browser to the return URL for the outcome, with `merchantOrderId` appended.
 
 Parking:
@@ -29,7 +30,7 @@ Parking:
 2. Verify the timestamp and signature before parsing the body.
 3. Deduplicate on `eventId`.
 4. Check `amount` and `currency` against the stored order. Check `pspTransactionId` too once parking has stored it (it hasn't if the init response was lost).
-5. Apply the status per [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md), and give the same end state whatever order events arrive in.
+5. Apply payment and refund outcomes per [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) and [ADR 0029](../decisions/0029-extension-paid-before-expiry.md), and give the same end state whatever order events arrive in.
 6. Serve the return pages. They show the order's state as stored by parking, loaded through an endpoint scoped to the logged-in user. The query parameter and the URL the buyer landed on are never trusted as a status.
 7. Activate a session only on a verified `SUCCESS` from a webhook or authenticated merchant status query.
 
@@ -81,22 +82,22 @@ Request body:
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `eventId` | string | yes | Unique per event, at most 64 characters (UUID in practice). The same in every retry of this event. Equal to `X-Event-Id`. |
-| `type` | string | yes | `PAYMENT` (the only type in this version) |
+| `type` | string | yes | `PAYMENT` for a payment result; `REFUND` for a confirmed full refund |
 | `merchantOrderId` | string | yes | The merchant's order, at most 64 characters |
 | `pspTransactionId` | string | yes | As returned by initialization, at most 64 characters |
-| `status` | string | yes | `SUCCESS`, `FAILED`, `ERROR` or `EXPIRED` ([Statuses](parking-psp.md#statuses)) |
+| `status` | string | yes | For `PAYMENT`: `SUCCESS`, `FAILED`, `ERROR` or `EXPIRED` ([Statuses](parking-psp.md#statuses)). For `REFUND`: `REFUNDED` only. |
 | `amount` | decimal string | yes | The transaction's amount as initialized. Never a converted amount: a QR payment in RSD for a EUR transaction still reports EUR. |
 | `currency` | string | yes | The transaction's currency as initialized |
 | `occurredAt` | ISO-8601 instant | yes | When the PSP reached this status. For `SUCCESS`, when the payment method confirmed the funds (bank reservation, PayPal capture, chain confirmation). |
 | `paymentMethod` | string or null | yes | `CARD`, `QR`, `PAYPAL` or `CRYPTO`. `null` if the buyer never chose one. |
-| `globalTransactionId` | string or null | yes | The bank's `GLOBAL_TRANSACTION_ID`, at most 64 characters. Set for `SUCCESS` with `CARD` or `QR`, otherwise `null`. The PSP keeps PayPal and crypto references itself, linked to `pspTransactionId`. Parking validates the length and doesn't store it. |
+| `globalTransactionId` | string or null | yes | The bank's `GLOBAL_TRANSACTION_ID`, at most 64 characters. Set for `SUCCESS` with `CARD` or `QR` and for `REFUND`; otherwise `null`. The PSP keeps other method references itself, linked to `pspTransactionId`. Parking validates the length and doesn't store it. |
 
 Response: any `2xx` means "delivered, stop". The body is ignored.
 
 | Status | When | PSP behavior |
 | --- | --- | --- |
 | 200 | Processed. Also used for a duplicate `eventId`, a status that parking's state machine ignores, and a mismatch (amount, currency or `pspTransactionId`) that parking recorded and raised an alarm for. Retrying would change nothing. | Stop |
-| 400 | A body larger than 16 KB (checked before the signature), or a valid signature with a malformed body, an unknown `type` or `status`, or `eventId` ≠ `X-Event-Id` | Retry, then alert |
+| 400 | A body larger than 16 KB (checked before the signature), or a valid signature with a malformed body, an unknown `type` or invalid `type`/`status` pair, or `eventId` ≠ `X-Event-Id` | Retry, then alert |
 | 401 | Missing headers, stale timestamp or invalid signature | Retry, then alert |
 | 404 | Unknown `merchantOrderId`. This can't happen in normal operation, because parking commits the order before initialization. | Retry, then alert |
 | 5xx, timeout | Parking failed | Retry |
@@ -107,6 +108,9 @@ Parking answers within 5 seconds. Processing is one short DB transaction with no
 
 - **What is sent:** one `PAYMENT` event for each final status the transaction reaches (`SUCCESS`, `FAILED`, `ERROR`, `EXPIRED`). `CREATED` and `PENDING` are never sent.
 - **After `SUCCESS`:** no further `PAYMENT` event is sent for that transaction.
+- **Refund result:** a confirmed bank reversal creates one distinct `REFUND` event with status `REFUNDED`. It is stored in the PSP webhook outbox and retried with the same `eventId` and body until Parking acknowledges it. Repeated refund requests and bank callbacks cannot create duplicate refund outcomes.
+- **Definitive reversal rejection:** it does not produce a refund webhook because the funds have not been returned. The merchant refund API reports `409` on a subsequent retry so Parking can alert for manual review while retaining `REFUND_PENDING`.
+- **Parking's refund mapping:** `REFUNDED` changes an order from `REFUND_PENDING` to `REFUNDED` and records history. It does not activate or cancel a parking session.
 - **Money after a failure:** funds may be confirmed after the PSP already reported `FAILED`, `ERROR` or `EXPIRED`, e.g. through a late bank callback. The PSP then records the money and sends a `SUCCESS` event with a new `eventId`. It never hides received money, and parking refunds the payment ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md): `REFUND_PENDING`).
 - **Parking's mapping** (per ADR 0010): `SUCCESS` → order `PAID`, which activates the session, or goes to `REFUND_PENDING` if activation is impossible. `FAILED`, `ERROR` and `EXPIRED` → order `FAILED`.
 - **Mismatches** ([ADR 0028](../decisions/0028-parking-payment-confirmation.md)): "recorded" means parking stores the event, and a mismatched `SUCCESS` for an open order sends the order to `REFUND_PENDING`, since money may have moved. A mismatched failure event changes nothing. Both raise an alarm (ERROR log).
@@ -153,6 +157,12 @@ X-Timestamp: 1796472200
 X-Signature: <hex HMAC-SHA256 of "1796472200\nPOST\n/api/payments/webhook\n" + body>
 
 {"eventId":"5d6e7f80-1a2b-4c3d-8e9f-0a1b2c3d4e5f","type":"PAYMENT","merchantOrderId":"3f2c9a6e-8d1b-4c3e-9f4a-2b7d5e1c0a9f","pspTransactionId":"9b1e4f2a-7c3d-4e5f-8a6b-1c2d3e4f5a6b","status":"SUCCESS","amount":"300.00","currency":"RSD","occurredAt":"2026-12-05T12:03:10Z","paymentMethod":"CARD","globalTransactionId":"GTX-20261205-000123"}
+```
+
+A confirmed bank reversal uses the same signed headers and endpoint with a distinct event ID:
+
+```json
+{"eventId":"8a7b6c5d-4e3f-4a2b-9c8d-7e6f5a4b3c2d","type":"REFUND","merchantOrderId":"3f2c9a6e-8d1b-4c3e-9f4a-2b7d5e1c0a9f","pspTransactionId":"9b1e4f2a-7c3d-4e5f-8a6b-1c2d3e4f5a6b","status":"REFUNDED","amount":"300.00","currency":"RSD","occurredAt":"2026-12-05T12:05:10Z","paymentMethod":"CARD","globalTransactionId":"GTX-20261205-000123"}
 ```
 
 Signing in a shell, for manual tests. `body.json` holds the exact body bytes, and `EVENT_ID` must equal its `eventId`:

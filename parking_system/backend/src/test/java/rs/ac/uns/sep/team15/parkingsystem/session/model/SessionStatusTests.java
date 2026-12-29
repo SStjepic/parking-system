@@ -14,7 +14,7 @@ class SessionStatusTests {
     private static final Map<SessionStatus, Set<SessionStatus>> ALLOWED = Map.of(
             PENDING_PAYMENT, EnumSet.of(ACTIVE, CANCELLED),
             ACTIVE, EnumSet.of(EXPIRED),
-            EXPIRED, EnumSet.noneOf(SessionStatus.class),
+            EXPIRED, EnumSet.of(ACTIVE),
             CANCELLED, EnumSet.noneOf(SessionStatus.class));
 
     @Test
@@ -27,8 +27,8 @@ class SessionStatusTests {
     }
 
     @Test
-    void expiredAndCancelledAreTerminal() {
-        assertThat(EXPIRED.next()).isEmpty();
+    void onlyCancelledIsTerminal() {
+        assertThat(EXPIRED.next()).containsExactly(ACTIVE);
         assertThat(CANCELLED.next()).isEmpty();
     }
 }

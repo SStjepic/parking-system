@@ -2,6 +2,7 @@ package rs.ac.uns.sep.team15.parkingsystem.session.model;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -84,6 +85,21 @@ public class ParkingSession {
 
     public StatusHistory expire(String reason, Instant at) {
         return changeStatus(SessionStatus.EXPIRED, reason, at);
+    }
+
+    public Optional<StatusHistory> extend(Instant paidAt, int durationMin, String reason, Instant now) {
+        if (status != SessionStatus.ACTIVE && status != SessionStatus.EXPIRED) {
+            throw new IllegalStateException("Session " + id + " cannot be extended from " + status);
+        }
+        if (durationMin <= 0 || !paidAt.isBefore(endTime)) {
+            throw new IllegalStateException("Session " + id + " requires positive duration paid before endTime");
+        }
+        Instant extendedEnd = endTime.plus(Duration.ofMinutes(durationMin));
+        Optional<StatusHistory> reopened = status == SessionStatus.EXPIRED
+                ? Optional.of(changeStatus(SessionStatus.ACTIVE, reason, now))
+                : Optional.empty();
+        endTime = extendedEnd;
+        return reopened;
     }
 
     public StatusHistory cancel(String reason, Instant now) {

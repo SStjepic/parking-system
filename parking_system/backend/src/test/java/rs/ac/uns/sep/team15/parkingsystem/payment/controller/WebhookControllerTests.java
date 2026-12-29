@@ -140,6 +140,8 @@ class WebhookControllerTests {
         assertThat(session.getStatus()).isEqualTo(SessionStatus.ACTIVE);
         assertThat(session.getStartTime()).isEqualTo(MON_17_31);
         assertThat(session.getEndTime()).isEqualTo(MON_17_31.plus(Duration.ofHours(1)));
+        assertThat(jdbc.queryForObject("select count(*) from session_reminders where session_id = ?", Integer.class,
+                session.getId())).isEqualTo(1);
         assertThat(orderHistory(m)).containsExactly("PENDING_PAYMENT>PAID");
         assertThat(sessionHistory(m)).containsExactly("PENDING_PAYMENT>ACTIVE");
         StatusHistory row = row(StatusHistory.ORDER, order.getId(), "PAID");
@@ -438,16 +440,46 @@ class WebhookControllerTests {
     }
 
     @Test
-    void extensionOrderIs500() throws Exception {
+    void extensionSuccessIsApplied() throws Exception {
         UUID initial = pendingOrder();
-        UUID extension = TestSessions.insertOrder(jdbc, sessionId(initial), alice.id(), "EXTENSION", "100.00", 60,
-                MON_17_30);
+        UUID sessionId = sessionId(initial);
+        Instant end = MON_17_30.plus(Duration.ofHours(1));
+        TestSessions.activateSession(jdbc, sessionId, MON_17_30, end);
+        UUID extension = TestSessions.insertOrder(jdbc, sessionId, alice.id(), "EXTENSION", "100.00", 60, MON_17_30);
+        jdbc.update("update parking_orders set status = 'PENDING_PAYMENT', psp_transaction_id = ?"
+                        + " where merchant_order_id = ?",
+                "psp-" + extension, extension);
 
         send(TestWebhooks.event(extension, "SUCCESS", "100.00", MON_17_31.toString()))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isOk());
 
-        assertThat(order(extension).getStatus()).isEqualTo(OrderStatus.CREATED);
-        assertThat(eventCount()).isZero();
+        assertThat(order(extension).getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(session(extension).getStatus()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(session(extension).getEndTime()).isEqualTo(end.plus(Duration.ofHours(1)));
+        assertThat(eventCount()).isOne();
+    }
+
+    @Test
+    void refundWebhookConfirmsRefundOnceWithoutChangingSession() throws Exception {
+        UUID merchantOrderId = pendingOrder();
+        UUID parkingSessionId = sessionId(merchantOrderId);
+        TestSessions.insertSession(jdbc, alice.id(), car, UUID.fromString(GREEN), "ACTIVE", MON_17_30,
+                MON_17_30.plus(Duration.ofHours(2)));
+        send(TestWebhooks.event(merchantOrderId, "SUCCESS", "100.00", MON_17_31.toString()))
+                .andExpect(status().isOk());
+        assertThat(order(merchantOrderId).getStatus()).isEqualTo(OrderStatus.REFUND_PENDING);
+
+        Event refund = TestWebhooks.event(merchantOrderId, "SUCCESS", "100.00", MON_17_31.toString());
+        String refundBody = refund.json().replace("\"type\":\"PAYMENT\"", "\"type\":\"REFUND\"")
+                .replace("\"status\":\"SUCCESS\"", "\"status\":\"REFUNDED\"");
+        sendRaw(refund.eventId(), refundBody, now()).andExpect(status().isOk());
+        sendRaw(refund.eventId(), refundBody, now()).andExpect(status().isOk());
+
+        assertThat(order(merchantOrderId).getStatus()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(orderHistory(merchantOrderId)).contains("REFUND_PENDING>REFUNDED");
+        assertThat(session(merchantOrderId).getStatus()).isEqualTo(SessionStatus.CANCELLED);
+        assertThat(sessionId(merchantOrderId)).isEqualTo(parkingSessionId);
+        assertThat(eventCount()).isEqualTo(2);
     }
 
     @Test

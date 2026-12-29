@@ -29,11 +29,13 @@ import rs.ac.uns.sep.team15.parkingsystem.support.TestSessions;
 import rs.ac.uns.sep.team15.parkingsystem.support.TestUsers;
 import rs.ac.uns.sep.team15.parkingsystem.support.TestUsers.TestUser;
 import rs.ac.uns.sep.team15.parkingsystem.support.TestVehicles;
+import rs.ac.uns.sep.team15.parkingsystem.common.exception.ConflictException;
 import rs.ac.uns.sep.team15.parkingsystem.user.UserRepository;
 import rs.ac.uns.sep.team15.parkingsystem.vehicle.VehicleRepository;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspClient;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.dto.CheckoutResponse;
+import rs.ac.uns.sep.team15.parkingsystem.session.dto.ExtensionRequest;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,6 +113,39 @@ class CheckoutConcurrencyTests {
 
         assertThat(responses.stream().map(CheckoutResponse::merchantOrderId).distinct()).hasSize(THREADS);
         assertThat(count("select count(*) from parking_orders where status = 'PENDING_PAYMENT'")).isEqualTo(THREADS);
+    }
+
+    @Test
+    void concurrentExtensionRequestsWithSameKeyCreateOneOrder() throws Exception {
+        UUID sessionId = TestSessions.insertSession(jdbc, alice.id(), car, GREEN, "ACTIVE",
+                clock.instant().minusSeconds(1800), clock.instant().plusSeconds(1800));
+        ExtensionRequest request = new ExtensionRequest(60, new Money(new BigDecimal("70.00"), "RSD"),
+                UUID.randomUUID());
+
+        List<CheckoutResponse> responses = runConcurrently(() -> checkout.extend(alice.id(), sessionId, request));
+
+        assertThat(responses.stream().map(CheckoutResponse::merchantOrderId).distinct()).hasSize(1);
+        assertThat(count("select count(*) from parking_orders where type = 'EXTENSION'")).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentDifferentExtensionKeysCreateAtMostOneOpenOrder() throws Exception {
+        UUID sessionId = TestSessions.insertSession(jdbc, alice.id(), car, GREEN, "ACTIVE",
+                clock.instant().minusSeconds(1800), clock.instant().plusSeconds(1800));
+
+        List<CheckoutResponse> responses = runConcurrently(() -> {
+            try {
+                return checkout.extend(alice.id(), sessionId, new ExtensionRequest(60,
+                        new Money(new BigDecimal("70.00"), "RSD"), UUID.randomUUID()));
+            } catch (ConflictException e) {
+                return null;
+            }
+        });
+
+        assertThat(responses).filteredOn(java.util.Objects::nonNull).hasSize(1);
+        assertThat(count("select count(*) from parking_orders where type = 'EXTENSION'")).isEqualTo(1);
+        assertThat(count("select count(*) from parking_orders where type = 'EXTENSION' and status in"
+                + " ('CREATED', 'PENDING_PAYMENT')")).isEqualTo(1);
     }
 
     private List<CheckoutResponse> runConcurrently(java.util.concurrent.Callable<CheckoutResponse> task)

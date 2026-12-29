@@ -20,9 +20,13 @@ public class HmacSigner {
     private static final String ALGORITHM = "HmacSHA256";
 
     public String sign(String key, String timestamp, String method, String rawPathAndQuery, byte[] body) {
+        return sign(key.getBytes(StandardCharsets.UTF_8), timestamp, method, rawPathAndQuery, body);
+    }
+
+    public String sign(byte[] key, String timestamp, String method, String rawPathAndQuery, byte[] body) {
         try {
             Mac mac = Mac.getInstance(ALGORITHM);
-            mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), ALGORITHM));
+            mac.init(new SecretKeySpec(key, ALGORITHM));
             mac.update((timestamp + "\n" + method + "\n" + rawPathAndQuery + "\n")
                     .getBytes(StandardCharsets.UTF_8));
             mac.update(body);
