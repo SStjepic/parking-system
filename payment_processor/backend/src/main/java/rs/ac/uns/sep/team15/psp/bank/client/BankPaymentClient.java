@@ -103,7 +103,7 @@ public class BankPaymentClient {
                 .queryParam("pspTimestamp", "{timestamp}").encode()
                 .buildAndExpand(properties.merchantId(), stan, pspTimestamp.toString()).toUri();
         String timestamp = String.valueOf(clock.instant().getEpochSecond());
-        String signature = signer.sign(properties.hmacKey(), timestamp, "GET",
+        String signature = signer.sign(properties.hmacKeyBytes(), timestamp, "GET",
                 uri.getRawPath() + "?" + uri.getRawQuery(), new byte[0]);
 
         try {

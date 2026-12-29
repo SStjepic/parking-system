@@ -1,7 +1,9 @@
 package rs.ac.uns.sep.team15.parkingsystem.session.service;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -31,8 +33,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import rs.ac.uns.sep.team15.parkingsystem.notification.repository.SessionReminderRepository;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspClient;
+import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspTransactionStatus;
 import rs.ac.uns.sep.team15.parkingsystem.payment.controller.WebhookController;
 import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspRefundAcknowledgement;
+import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspStatusResponse;
 import rs.ac.uns.sep.team15.parkingsystem.session.repository.ParkingSessionRepository;
 import rs.ac.uns.sep.team15.parkingsystem.session.repository.ParkingRefundRequestRepository;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingRefundRequest;
@@ -136,6 +140,9 @@ class ExtensionPaymentWebhookTests {
     @Autowired
     private RetryableTransactionTemplate transactionTemplate;
 
+    @Autowired
+    private PaymentReconciliationService reconciliation;
+
     @MockitoBean
     private PspClient pspClient;
 
@@ -180,6 +187,25 @@ class ExtensionPaymentWebhookTests {
         assertThat(jdbc.queryForList("select old_status || '>' || new_status from status_history"
                 + " where entity_type = 'SESSION' and entity_id = ? order by changed_at", String.class, sessionId))
                 .containsExactly("ACTIVE>EXPIRED", "EXPIRED>ACTIVE");
+    }
+
+    @Test
+    void statusQueryAppliesExtensionBeforeLateWebhookWithoutExtendingTwice() throws Exception {
+        clock.set(RECEIVED_AT);
+        assertThat(jobs.expireEndedSessions()).isOne();
+        when(pspClient.status(merchantOrderId)).thenReturn(Optional.of(new PspStatusResponse(
+                merchantOrderId.toString(), "psp-" + merchantOrderId, PspTransactionStatus.SUCCESS,
+                new BigDecimal("70.00"), "RSD", PAID_AT)));
+
+        reconciliation.reconcile();
+        assertThat(sessions.findById(sessionId).orElseThrow().getEndTime()).isEqualTo(END.plusSeconds(3600));
+
+        assertThat(send(TestWebhooks.event(merchantOrderId, "SUCCESS", "70.00", PAID_AT.toString())))
+                .isEqualTo(200);
+        assertThat(sessions.findById(sessionId).orElseThrow().getEndTime()).isEqualTo(END.plusSeconds(3600));
+        assertThat(value("select status from parking_orders where merchant_order_id = ?", merchantOrderId))
+                .isEqualTo("PAID");
+        assertThat(refundRequestCount()).isEqualTo("0");
     }
 
     @Test

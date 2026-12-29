@@ -36,7 +36,7 @@ Follows the sequence diagrams (steps "Zona, vozilo, trajanje" to the success or 
 3. The server calls PSP init outside the DB transaction.
    - Success: the order becomes `PENDING_PAYMENT` and the server returns the `paymentUrl`.
    - PSP down or timeout: the server returns 503. Retrying with the same key reuses the order.
-4. The webhook (or later, the status query) drives the order and session state ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md)). The success and failure pages only show the current state.
+4. The webhook (or the authenticated status query) drives the order and session state ([ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md)). The success and failure pages only show the current state.
 
 ## Rules and validation
 

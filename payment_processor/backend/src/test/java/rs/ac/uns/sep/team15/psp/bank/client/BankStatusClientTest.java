@@ -1,9 +1,11 @@
 package rs.ac.uns.sep.team15.psp.bank.client;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -23,11 +25,12 @@ class BankStatusClientTest {
     @Test
     void signsRawStatusTargetAndReadsPersistedStatus() {
         Instant now = Instant.parse("2026-04-01T10:00:00Z");
-        String key = "test-key";
+        byte[] key = "status-test-key-is-only-fixture!".getBytes(StandardCharsets.UTF_8);
         HmacSigner signer = new HmacSigner();
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        var settings = new BankProperties("http://bank.test", "test-merchant", key, "http://bank.test",
+        var settings = new BankProperties("http://bank.test", "test-merchant",
+                Base64.getEncoder().encodeToString(key), "http://bank.test",
                 true, Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofMinutes(5));
         var client = new BankPaymentClient(builder.build(), settings, signer,
                 JsonMapper.builder().build(), Clock.fixed(now, ZoneOffset.UTC));
