@@ -20,7 +20,7 @@ In (KT1):
 Out:
 
 - Extension and expiry notifications (student 2, KO). The rules they must follow are in [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) and [ADR 0011](../decisions/0011-parking-pricing.md).
-- Refund execution and the status query: they need PSP contracts. Orders stop in `REFUND_PENDING` until then.
+- Refund execution requires a PSP contract. Orders stop in `REFUND_PENDING` until then.
 - Zone and tariff administration (seed data only).
 - MFA and email verification (not required for parking users).
 
@@ -83,7 +83,7 @@ Tariff windows of one zone don't overlap, and all are daytime. The IDs are fixed
 
 ## PSP contract
 
-Parking implements [Parking → PSP](../api/parking-psp.md) for initialization and [PSP → Parking](../api/psp-parking.md) for signed webhook reception and browser return redirects. The PSP sender-side webhook outbox is still pending, and the status query and refunds aren't specified yet ([open questions](../open-questions.md)). Credentials and signing are in [ADR 0027](../decisions/0027-parking-psp-authentication.md).
+Parking implements [Parking → PSP](../api/parking-psp.md) for initialization and [PSP → Parking](../api/psp-parking.md) for signed webhook reception and browser return redirects. The PSP delivers from its outbox. Parking queries merchant status as a fallback. The refund contract remains open ([open questions](../open-questions.md)). Credentials and signing are in [ADR 0027](../decisions/0027-parking-psp-authentication.md).
 
 What parking relies on:
 
@@ -100,7 +100,7 @@ What parking relies on:
 | 2. A service is unavailable | PSP down at init: 503 and a retry with the same key. Parking down during a webhook: the PSP retries. Activation uses the PSP's success time. |
 | 3. User abandons payment | `CREATED` orders cancelled after the TTL (15 min) by the TTL job, the session with them. `PENDING_PAYMENT` waits for the PSP's final status. |
 | 4. Double payment | Idempotency key per checkout ([ADR 0009](../decisions/0009-checkout-idempotency-key.md)). Overlap check at activation, with refund. |
-| 5. Delayed confirmation | Webhook retries now, status query once its contract exists |
+| 5. Delayed confirmation | Webhook retries and periodic merchant status checks |
 | 6. Concurrent extension | Student 2: `@Version` on the session |
 | 7. Expiry during extension payment | Student 2: rule in [ADR 0010](../decisions/0010-parking-session-and-order-lifecycle.md) (confirmed after `endTime` means refund) |
 | 8. Concurrent payments on one account | Bank side, not parking |
@@ -220,7 +220,7 @@ curl -s -c jar -b jar -H "X-XSRF-TOKEN: $(tok)" -H 'Content-Type: application/js
   1. Read the raw body (more than 16 KB → 400).
   2. Verify (each failure → 401, nothing changes): secret configured, the three headers present, `X-Timestamp` an integer within ±300 s, signature over `ts\nPOST\n<request URI>\n<body>` compared in constant time.
   3. Parse and validate the body (400): fields, sizes (64), `type = PAYMENT`, a final `status`, a valid `Money`, `eventId = X-Event-Id`. A non-UUID `merchantOrderId` can't be ours → 404.
-  4. One transaction: lock the order `FOR UPDATE` (404 if unknown). If `webhook_events` already has the `eventId`, answer 200 and change nothing (WARN; ERROR if it was used for another order). Otherwise store the event, then apply it (`session/service/PaymentLifecycleService.applyPayment`, which F9's status query will reuse).
+  4. One transaction: lock the order `FOR UPDATE` (404 if unknown). If `webhook_events` already has the `eventId`, answer 200 and change nothing (WARN; ERROR if it was used for another order). Otherwise store the event, then apply it (`session/service/PaymentLifecycleService.applyPayment`, which the status query also uses).
 - **Outcomes** (always 200 once the event is stored):
 
   | Event | Order is `CREATED`/`PENDING_PAYMENT` | Order is `FAILED`/`CANCELLED` | Order is `PAID`/`REFUND_*` |

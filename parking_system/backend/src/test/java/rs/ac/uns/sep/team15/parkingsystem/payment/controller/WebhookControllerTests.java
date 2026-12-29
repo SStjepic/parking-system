@@ -1,9 +1,11 @@
 package rs.ac.uns.sep.team15.parkingsystem.payment.controller;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +31,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import rs.ac.uns.sep.team15.parkingsystem.common.exception.ServiceUnavailableException;
 import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspClient;
+import rs.ac.uns.sep.team15.parkingsystem.payment.client.PspTransactionStatus;
+import rs.ac.uns.sep.team15.parkingsystem.payment.dto.PspStatusResponse;
+import rs.ac.uns.sep.team15.parkingsystem.session.service.PaymentReconciliationService;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.OrderStatus;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingOrder;
 import rs.ac.uns.sep.team15.parkingsystem.session.model.ParkingSession;
@@ -96,6 +101,9 @@ class WebhookControllerTests {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private PaymentReconciliationService reconciliation;
+
     @MockitoBean
     private PspClient pspClient;
 
@@ -139,6 +147,41 @@ class WebhookControllerTests {
         assertThat(row.getActor()).isNull();
         assertThat(row.getChangedAt()).isEqualTo(MON_17_31.plusSeconds(5));
         assertThat(eventCount()).isOne();
+    }
+
+    @Test
+    void recoversWithoutBrowserOrWebhookAndDeduplicatesLateWebhook() throws Exception {
+        UUID id = pendingOrder();
+        clock.set(MON_17_31.plusSeconds(5));
+        var success = new PspStatusResponse(id.toString(), "psp-" + id, PspTransactionStatus.SUCCESS,
+                new BigDecimal("100.00"), "RSD", MON_17_31);
+        when(pspClient.status(id))
+                .thenThrow(new ServiceUnavailableException("Temporary outage"))
+                .thenReturn(Optional.of(success));
+
+        reconciliation.reconcile();
+        assertThat(order(id).getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+
+        reconciliation.reconcile();
+        assertThat(order(id).getPaidAt()).isEqualTo(MON_17_31);
+        assertThat(session(id).getStatus()).isEqualTo(SessionStatus.ACTIVE);
+
+        send(TestWebhooks.event(id, "SUCCESS", "100.00", MON_17_31.toString())).andExpect(status().isOk());
+        assertThat(orderHistory(id)).containsExactly("PENDING_PAYMENT>PAID");
+        assertThat(sessionHistory(id)).containsExactly("PENDING_PAYMENT>ACTIVE");
+    }
+
+    @Test
+    void verifiedExpiryClosesAnAbandonedPendingPurchase() throws Exception {
+        UUID id = pendingOrder();
+        clock.set(MON_17_31);
+        when(pspClient.status(id)).thenReturn(Optional.of(new PspStatusResponse(id.toString(), "psp-" + id,
+                PspTransactionStatus.EXPIRED, new BigDecimal("100.00"), "RSD", MON_17_31)));
+
+        reconciliation.reconcile();
+
+        assertThat(order(id).getStatus()).isEqualTo(OrderStatus.FAILED);
+        assertThat(session(id).getStatus()).isEqualTo(SessionStatus.CANCELLED);
     }
 
     @Test

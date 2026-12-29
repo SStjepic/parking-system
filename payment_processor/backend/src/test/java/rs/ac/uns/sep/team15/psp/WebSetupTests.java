@@ -1,6 +1,20 @@
 package rs.ac.uns.sep.team15.psp;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
+import rs.ac.uns.sep.team15.psp.integration.CredentialGenerator;
+import rs.ac.uns.sep.team15.psp.integration.MerchantIntegration;
+import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;
+import rs.ac.uns.sep.team15.psp.merchant.Merchant;
+import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.psp.transactions.model.PspTransaction;
+import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
+import rs.ac.uns.sep.team15.psp.user.PspRole;
+import rs.ac.uns.sep.team15.psp.user.PspUser;
+import rs.ac.uns.sep.team15.psp.user.PspUserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -29,6 +43,47 @@ class WebSetupTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private PspUserRepository users;
+    @Autowired
+    private MerchantRepository merchants;
+    @Autowired
+    private MerchantIntegrationRepository integrations;
+    @Autowired
+    private PspTransactionRepository transactions;
+    @Autowired
+    private CredentialGenerator credentials;
+
+    @Test
+    void merchantStatusRequiresTheOwningApiKey() throws Exception {
+        Instant now = Instant.now();
+        var admin = users.save(new PspUser("status-admin@example.test", "unused", PspRole.SUPER_ADMIN, now));
+        var owner = merchants.save(new Merchant("Owner", "status-owner@example.test", admin.getId(), now, null));
+        var other = merchants.save(new Merchant("Other", "status-other@example.test", admin.getId(), now, null));
+        String ownerKey = keyFor(owner, now);
+        String otherKey = keyFor(other, now);
+        String order = UUID.randomUUID().toString();
+        var payment = transactions.save(PspTransaction.create(owner.getId(), order, new BigDecimal("100.00"),
+                "RSD", now, UUID.randomUUID().toString(), now.minusSeconds(1), now.minusSeconds(60)));
+        String path = "/api/merchant/transactions/" + order;
+
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + otherKey)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", "Bearer " + ownerKey))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.pspTransactionId").value(payment.getId().toString()))
+                .andExpect(jsonPath("$.status").value("EXPIRED"));
+    }
+
+    private String keyFor(Merchant merchant, Instant now) {
+        String key = credentials.generateApiKey();
+        var integration = new MerchantIntegration(merchant.getId(), now);
+        integration.rotateApiKey(credentials.sha256Hex(key), "test-key", now);
+        integrations.save(integration);
+        return key;
+    }
 
     @Test
     void deniesAnonymousRequestsByDefault() throws Exception {

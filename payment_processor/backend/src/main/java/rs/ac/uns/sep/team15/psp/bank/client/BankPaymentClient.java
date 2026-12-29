@@ -3,6 +3,10 @@ package rs.ac.uns.sep.team15.psp.bank.client;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+
+import rs.ac.uns.sep.team15.psp.bank.dto.BankStatusSnapshot;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
@@ -89,6 +93,41 @@ public class BankPaymentClient {
 
         validate(request, response);
         return response;
+    }
+
+    public Optional<BankStatusSnapshot> getStatus(String stan, Instant pspTimestamp) {
+        URI uri = UriComponentsBuilder.fromUriString(properties.baseUrl()).path(PAYMENTS_PATH + "/status")
+                .queryParam("merchantId", "{merchant}").queryParam("stan", "{stan}")
+                .queryParam("pspTimestamp", "{timestamp}").encode()
+                .buildAndExpand(properties.merchantId(), stan, pspTimestamp.toString()).toUri();
+        String timestamp = String.valueOf(clock.instant().getEpochSecond());
+        String signature = signer.sign(properties.hmacKey(), timestamp, "GET",
+                uri.getRawPath() + "?" + uri.getRawQuery(), new byte[0]);
+
+        try {
+            BankStatusSnapshot result = restClient.get().uri(uri)
+                    .headers(h -> {
+                        h.set("X-Merchant-Id", properties.merchantId());
+                        h.set("X-Timestamp", timestamp);
+                        h.set("X-Signature", signature);
+                    })
+                    .accept(MediaType.APPLICATION_JSON)
+                    .exchange((request, response) -> {
+                        int status = response.getStatusCode().value();
+                        if (status == 404) return null;
+                        if (status != 200) throw new BankUnavailableException("Bank status answered " + status);
+                        BankStatusSnapshot snapshot = response.bodyTo(BankStatusSnapshot.class);
+                        if (snapshot == null || !properties.merchantId().equals(snapshot.merchantId())
+                                || !stan.equals(snapshot.stan()) || !pspTimestamp.equals(snapshot.pspTimestamp())
+                                || snapshot.amount() == null || snapshot.currency() == null) {
+                            throw new BankUnavailableException("Invalid bank status response");
+                        }
+                        return snapshot;
+                    });
+            return Optional.ofNullable(result);
+        } catch (RestClientException e) {
+            throw new BankUnavailableException("Bank status unavailable", e);
+        }
     }
 
     private byte[] serialize(BankInitRequest request) {

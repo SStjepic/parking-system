@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
+import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
 
 /** Everything the payment page needs, and nothing internal (no merchant or user ids, no URLs). */
 public record PaymentPageResponse(
@@ -12,4 +13,5 @@ public record PaymentPageResponse(
         String currency,
         TransactionStatus status,
         Instant expiresAt,
-        List<PaymentMethodOption> methods) {}
+        List<PaymentMethodOption> methods,
+        PaymentMethodCode selectedMethod) {}

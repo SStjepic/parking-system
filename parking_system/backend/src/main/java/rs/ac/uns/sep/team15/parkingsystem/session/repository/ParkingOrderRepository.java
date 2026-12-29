@@ -34,6 +34,13 @@ public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, UUID
     @Query("select o.id from ParkingOrder o where o.status = :status and o.createdAt <= :cutoff")
     List<UUID> findIdsCreatedBy(OrderStatus status, Instant cutoff);
 
+    @Query("""
+            select o.merchantOrderId from ParkingOrder o
+            where o.status in :statuses and (:firstBatch = true or o.merchantOrderId > :after)
+            order by o.merchantOrderId
+            """)
+    List<UUID> findMerchantIdsForStatusCheck(List<OrderStatus> statuses, boolean firstBatch, UUID after, Pageable page);
+
     @EntityGraph(attributePaths = {"session", "session.zone", "session.vehicle"})
     Page<ParkingOrder> findByUserId(UUID userId, Pageable pageable);
 

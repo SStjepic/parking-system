@@ -93,6 +93,7 @@ public class PaymentStatusService {
                 transaction.getAmount().setScale(digits, RoundingMode.HALF_UP).toPlainString(),
                 transaction.getCurrency(),
                 transaction.getAmountRsd().setScale(2, RoundingMode.HALF_UP).toPlainString(),
-                FailureReasonView.coarse(reason));
+                FailureReasonView.coarse(reason),
+                transaction.getStatus().name());
     }
 }

@@ -15,6 +15,9 @@ public interface PspTransactionRepository extends JpaRepository<PspTransaction, 
 
     Optional<PspTransaction> findByMerchantIdAndMerchantOrderId(UUID merchantId, String merchantOrderId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<PspTransaction> findLockedByMerchantIdAndMerchantOrderId(UUID merchantId, String merchantOrderId);
+
     Optional<PspTransaction> findByPaymentToken(String paymentToken);
 
     /** Row lock: two parallel requests for the same payment are handled one after the other. */

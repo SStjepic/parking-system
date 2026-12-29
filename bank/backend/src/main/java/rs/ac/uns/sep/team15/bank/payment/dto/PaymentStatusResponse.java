@@ -10,5 +10,6 @@ public record PaymentStatusResponse(
         String amount,
         String currency,
         String amountRsd,
-        String failureReason) {
+        String failureReason,
+        String persistedStatus) {
 }
