@@ -343,14 +343,14 @@ sequenceDiagram
 
 - When a session becomes active or its paid extension changes `endTime`, Parking stores a reminder intent with that exact end-time snapshot. The unique `(session_id, end_time_snapshot)` constraint prevents duplicate intents for the same session end.
 - Default delivery is 5 minutes before `endTime` (`app.notifications.reminder-interval`, environment variable `PARKING_REMINDER_INTERVAL`, ISO-8601 duration such as `PT5M`). The scheduled sender rechecks the snapshot against the current session immediately before sending; a superseded reminder becomes `STALE` and is not emailed.
-- SMTP sends run outside the session transaction. Failures are retried from the outbox; only the zone, plate, expiry time and session link are included in the message. SMTP credentials and the public URL are configured through the `PARKING_SMTP_*` and `PARKING_PUBLIC_URL` environment variables.
+- SMTP sends run outside the session transaction. Failures are retried from the outbox; only the zone, plate, expiry time and session link are included in the message. Parking uses its own `PARKING_SMTP_*` and `PARKING_EMAIL_FROM` settings; the defaults match the PSP transport (Gmail host/port, authentication, required STARTTLS and 5-second timeouts). The public URL remains configured through `PARKING_PUBLIC_URL`.
 - `SessionReminderJobsTests` covers the default five-minute due time, one effective reminder for a current end-time, stale reminders after extension and retry after an SMTP exception. The `ExtensionControllerTests`, `ExtensionPaymentWebhookTests` and `SessionReminderJobsTests` cover the extension and notification behavior.
 
 ### How to try it locally
 
 1. With Parking and PSP running and a seeded zone that allows extensions, open an active session's detail page, select an allowed duration, confirm the quoted price, then choose **Produži i plati**. The browser redirects to the PSP; the session end-time changes only after the signed success webhook.
 2. To exercise a late webhook, set the test clock/session times so `paidAt` is before the old end while delivery occurs after it, then check `status_history` for `EXPIRED → ACTIVE`. If overlap or late payment applies, inspect the Parking refund request and wait for the signed refund result.
-3. Configure `PARKING_REMINDER_INTERVAL`, SMTP connection values and `PARKING_PUBLIC_URL`; for development, route SMTP to a local test server. Inspect `session_reminders` for `PENDING`, `SENT` and `STALE` rows.
+3. Configure the independent `PARKING_SMTP_USERNAME` and `PARKING_SMTP_PASSWORD`, and optionally `PARKING_EMAIL_FROM`. To match PSP transport behavior, use `PARKING_SMTP_HOST=smtp.gmail.com`, `PARKING_SMTP_PORT=587`, `PARKING_SMTP_AUTH=true` and `PARKING_SMTP_STARTTLS=true`. Set `PARKING_PUBLIC_URL`, then inspect `session_reminders` for `PENDING`, `SENT` and `STALE` rows.
 
 ## Tests
 

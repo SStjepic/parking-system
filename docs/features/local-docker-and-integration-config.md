@@ -89,6 +89,44 @@ Configure the PSP merchant integration with browser and server URLs:
 `PSP_WEBHOOK_SECRET` in Parking must match the full webhook signing secret
 generated and stored by the PSP.
 
+### Email delivery
+
+Parking reminders have independent `PARKING_SMTP_*` and `PARKING_EMAIL_FROM`
+settings. Their defaults match the PSP transport: Gmail host/port, SMTP
+authentication, required STARTTLS, and 5-second connection/read/write timeouts.
+Set `PARKING_SMTP_USERNAME` and `PARKING_SMTP_PASSWORD` in `.env`; the reminder
+outbox keeps its own retry and stale-session handling.
+
+### Delaying a webhook in a local test
+
+The optional `parking-webhook-test-proxy` Compose service is available with the
+`payment-processor` or `all` profile. It is connected only to `public-api`,
+does not publish a host port, and forwards only the signed webhook endpoint to
+Parking. For a late-webhook test, start the full stack and set the PSP merchant
+integration's `webhookUrl` to:
+
+```text
+http://parking-webhook-test-proxy:8080/api/payments/webhook
+```
+
+Keep `parking-backend` running so its expiry job can expire the session. After
+the payment succeeds, stop the proxy to make PSP webhook deliveries fail:
+
+```powershell
+docker compose stop parking-webhook-test-proxy
+```
+
+When Parking has recorded the session as expired, restart the proxy. The PSP
+webhook outbox retries the failed delivery and the proxy forwards it to Parking:
+
+```powershell
+docker compose start parking-webhook-test-proxy
+```
+
+After the test, restore the merchant integration's normal direct URL,
+`http://parking-backend:8082/api/payments/webhook`. This proxy is for local
+fault-injection tests only.
+
 ## Common mistakes
 
 | Symptom | Check |

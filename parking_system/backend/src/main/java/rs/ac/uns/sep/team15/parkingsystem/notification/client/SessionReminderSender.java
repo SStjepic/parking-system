@@ -31,7 +31,7 @@ public class SessionReminderSender {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(job.recipient());
-        message.setSubject("Podsjetnik: parking uskoro ističe");
+        message.setSubject("Podsetnik: parking uskoro ističe");
         message.setText("""
                 Poštovani,
 
