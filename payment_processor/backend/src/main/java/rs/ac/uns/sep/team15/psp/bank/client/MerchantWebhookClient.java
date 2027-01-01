@@ -20,13 +20,13 @@ import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;
 import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
 
 /**
- * PSP -> Parking: one signed delivery attempt (PSP -> Parking contract).
+ * PSP -> merchant: one signed delivery attempt (PSP -> merchant webhook contract).
  * Signed string: timestamp + "\nPOST\n" + raw path and query of the webhook URL + "\n" + exact body.
  * The HMAC key is the full webhook secret string, prefix included.
  */
 @Component
 @Slf4j
-public class ParkingWebhookClient {
+public class MerchantWebhookClient {
 
     private final RestClient restClient;
     private final MerchantIntegrationRepository integrationRepository;
@@ -34,7 +34,7 @@ public class ParkingWebhookClient {
     private final HmacSigner signer;
     private final Clock clock;
 
-    public ParkingWebhookClient(@Qualifier("webhookRestClient") RestClient restClient,
+    public MerchantWebhookClient(@Qualifier("webhookRestClient") RestClient restClient,
                                 MerchantIntegrationRepository integrationRepository,
                                 SecretCipher secretCipher, HmacSigner signer, Clock clock) {
         this.restClient = restClient;

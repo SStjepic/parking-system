@@ -45,7 +45,7 @@ public class BankPaymentInitializer {
             EnumSet.of(PaymentMethodCode.CARD, PaymentMethodCode.QR);
 
     private final PspTransactionRepository transactionRepository;
-    private final ParkingWebhookOutbox webhookOutbox;
+    private final MerchantWebhookOutbox webhookOutbox;
     private final TransactionStatusHistoryRepository historyRepository;
     private final BankPaymentRepository bankPaymentRepository;
     private final MerchantRepository merchantRepository;

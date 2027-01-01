@@ -29,7 +29,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.http.HttpMethod.POST;
 
-class ParkingWebhookClientTests {
+class MerchantWebhookClientTests {
 
     private static final Instant NOW = Instant.parse("2027-01-18T16:30:00Z");
     private static final UUID MERCHANT_ID = UUID.randomUUID();
@@ -53,7 +53,7 @@ class ParkingWebhookClientTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         HmacSigner signer = new HmacSigner();
-        ParkingWebhookClient client = new ParkingWebhookClient(builder.build(), integrations, cipher, signer,
+        MerchantWebhookClient client = new MerchantWebhookClient(builder.build(), integrations, cipher, signer,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         String timestamp = String.valueOf(NOW.getEpochSecond());
         byte[] body = PAYLOAD.getBytes(StandardCharsets.UTF_8);
