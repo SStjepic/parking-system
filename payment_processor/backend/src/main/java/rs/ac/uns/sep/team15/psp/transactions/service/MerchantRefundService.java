@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
-import rs.ac.uns.sep.team15.psp.bank.service.ParkingWebhookOutbox;
+import rs.ac.uns.sep.team15.psp.bank.service.MerchantWebhookOutbox;
 import rs.ac.uns.sep.team15.psp.common.exception.NotFoundException;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
 import rs.ac.uns.sep.team15.psp.transactions.dto.MerchantRefundResponse;
@@ -37,7 +37,7 @@ public class MerchantRefundService {
     private final PspTransactionRepository transactions;
     private final MerchantRefundRequestRepository refunds;
     private final BankPaymentRepository bankPayments;
-    private final ParkingWebhookOutbox webhookOutbox;
+    private final MerchantWebhookOutbox webhookOutbox;
     private final Clock clock;
 
     @Transactional

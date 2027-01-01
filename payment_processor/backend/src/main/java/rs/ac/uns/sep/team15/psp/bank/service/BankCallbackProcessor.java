@@ -38,7 +38,7 @@ public class BankCallbackProcessor {
     private final BankCallbackEventRepository eventRepository;
     private final PspTransactionRepository transactionRepository;
     private final TransactionStatusHistoryRepository historyRepository;
-    private final ParkingWebhookOutbox webhookOutbox;
+    private final MerchantWebhookOutbox webhookOutbox;
     private final MerchantRefundService refunds;
     private final Clock clock;
 

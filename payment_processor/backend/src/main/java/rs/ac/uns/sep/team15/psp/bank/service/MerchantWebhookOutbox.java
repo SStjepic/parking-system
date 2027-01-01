@@ -32,7 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class ParkingWebhookOutbox {
+public class MerchantWebhookOutbox {
 
     private static final String PAYMENT_EVENT = "PAYMENT";
     private static final String REFUND_EVENT = "REFUND";

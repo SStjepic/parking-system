@@ -185,7 +185,7 @@ class BankCallbackProcessorTests {
         private final PspTransactionRepository transactions = mock(PspTransactionRepository.class);
         private final TransactionStatusHistoryRepository historyRepository =
                 mock(TransactionStatusHistoryRepository.class);
-        private final ParkingWebhookOutbox outbox = mock(ParkingWebhookOutbox.class);
+        private final MerchantWebhookOutbox outbox = mock(MerchantWebhookOutbox.class);
         private final MerchantRefundService refunds = mock(MerchantRefundService.class);
         private final BankPayment payment = mock(BankPayment.class);
         private final PspTransaction transaction = PspTransaction.create(MERCHANT_ID, "order-1", AMOUNT,
