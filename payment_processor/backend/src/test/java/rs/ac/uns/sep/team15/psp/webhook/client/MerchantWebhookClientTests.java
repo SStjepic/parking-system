@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.client;
+package rs.ac.uns.sep.team15.psp.webhook.client;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -13,8 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
-import rs.ac.uns.sep.team15.psp.bank.dto.WebhookJob;
+import rs.ac.uns.sep.team15.psp.common.security.HmacSigner;
+import rs.ac.uns.sep.team15.psp.webhook.dto.WebhookJob;
 import rs.ac.uns.sep.team15.psp.email.SecretCipher;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegration;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;

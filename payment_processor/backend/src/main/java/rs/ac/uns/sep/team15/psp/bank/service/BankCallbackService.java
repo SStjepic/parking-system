@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import rs.ac.uns.sep.team15.psp.bank.config.BankProperties;
-import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
+import rs.ac.uns.sep.team15.psp.common.security.HmacSigner;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankCallbackHeaders;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankCallbackPayload;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;

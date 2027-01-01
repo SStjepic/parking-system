@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.client;
+package rs.ac.uns.sep.team15.psp.webhook.client;
 
 public record DeliveryResult(boolean delivered, Integer httpStatus, String error) {
 

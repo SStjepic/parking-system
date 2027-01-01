@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.config;
+package rs.ac.uns.sep.team15.psp.webhook.config;
 
 import java.net.http.HttpClient;
 

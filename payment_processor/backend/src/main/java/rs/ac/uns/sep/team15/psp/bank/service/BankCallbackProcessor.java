@@ -16,17 +16,15 @@ import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankCallbackException;
 import rs.ac.uns.sep.team15.psp.bank.model.BankCallbackEvent;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
-import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.model.CallbackOutcome;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankCallbackEventRepository;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
 import rs.ac.uns.sep.team15.psp.transactions.model.PspTransaction;
 import rs.ac.uns.sep.team15.psp.transactions.model.StatusChangeSource;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
-import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatusHistory;
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
-import rs.ac.uns.sep.team15.psp.transactions.repository.TransactionStatusHistoryRepository;
 import rs.ac.uns.sep.team15.psp.transactions.service.MerchantRefundService;
+import rs.ac.uns.sep.team15.psp.transactions.service.PaymentOutcomeService;
 
 /** Applies one authenticated bank event to the PSP transaction, exactly once. */
 @Service
@@ -37,8 +35,7 @@ public class BankCallbackProcessor {
     private final BankPaymentRepository bankPaymentRepository;
     private final BankCallbackEventRepository eventRepository;
     private final PspTransactionRepository transactionRepository;
-    private final TransactionStatusHistoryRepository historyRepository;
-    private final MerchantWebhookOutbox webhookOutbox;
+    private final PaymentOutcomeService outcomes;
     private final MerchantRefundService refunds;
     private final Clock clock;
 
@@ -137,39 +134,17 @@ public class BankCallbackProcessor {
         };
     }
 
-    private CallbackOutcome applyReservation(PspTransaction tx, BankCallbackPayload event, Instant now, StatusChangeSource source) {
-        TransactionStatus previous = tx.getStatus();
-        switch (previous) {
-            case PENDING -> tx.changeStatus(TransactionStatus.SUCCESS, now);
-            case FAILED, ERROR, EXPIRED -> {
-                // Money arrived after the PSP had already reported a failure. It is never hidden:
-                // the transaction becomes SUCCESS and the merchant is told (a new event), so it can refund.
-                log.warn("Funds reserved after {} for transaction {}", previous, tx.getId());
-                tx.confirmLatePayment(now);
-            }
-            default -> {
-                return CallbackOutcome.IGNORED;   // already SUCCESS
-            }
-        }
-        recordChange(tx, previous, now, source);
+    private CallbackOutcome applyReservation(PspTransaction tx, BankCallbackPayload event,
+                                             Instant now, StatusChangeSource source) {
         Instant occurredAt = event.acquirerTimestamp() != null ? event.acquirerTimestamp() : now;
-        webhookOutbox.enqueue(tx, event.globalTransactionId(), occurredAt);
-        return CallbackOutcome.APPLIED;
+        return outcomes.confirmSuccess(tx, event.globalTransactionId(), occurredAt, now, source)
+                ? CallbackOutcome.APPLIED
+                : CallbackOutcome.IGNORED;
     }
 
     private CallbackOutcome settle(PspTransaction tx, TransactionStatus target, Instant now, StatusChangeSource source) {
-        if (tx.getStatus() != TransactionStatus.PENDING) {
-            return CallbackOutcome.IGNORED;
-        }
-        TransactionStatus previous = tx.getStatus();
-        tx.changeStatus(target, now);
-        recordChange(tx, previous, now, source);
-        webhookOutbox.enqueue(tx, null, now);
-        return CallbackOutcome.APPLIED;
-    }
-
-    private void recordChange(PspTransaction tx, TransactionStatus previous, Instant now, StatusChangeSource source) {
-        historyRepository.save(new TransactionStatusHistory(
-                tx.getId(), previous, tx.getStatus(), source, now));
+        return outcomes.settle(tx, target, now, source)
+                ? CallbackOutcome.APPLIED
+                : CallbackOutcome.IGNORED;
     }
 }

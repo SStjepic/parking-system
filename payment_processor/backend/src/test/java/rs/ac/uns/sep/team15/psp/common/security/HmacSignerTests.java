@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.config;
+package rs.ac.uns.sep.team15.psp.common.security;
 
 import java.nio.charset.StandardCharsets;
 
