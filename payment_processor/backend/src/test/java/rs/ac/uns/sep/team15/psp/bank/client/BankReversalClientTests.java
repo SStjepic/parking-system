@@ -14,7 +14,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import rs.ac.uns.sep.team15.psp.bank.config.BankProperties;
-import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
+import rs.ac.uns.sep.team15.psp.common.security.HmacSigner;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankUnavailableException;
 import tools.jackson.databind.json.JsonMapper;

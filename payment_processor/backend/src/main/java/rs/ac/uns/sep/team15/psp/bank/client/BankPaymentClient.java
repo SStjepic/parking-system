@@ -23,7 +23,7 @@ import rs.ac.uns.sep.team15.psp.bank.dto.BankInitRequest;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankInitResponse;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankReversalRequest;
 import rs.ac.uns.sep.team15.psp.bank.dto.BankReversalResponse;
-import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
+import rs.ac.uns.sep.team15.psp.common.security.HmacSigner;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankRejectedException;
 import rs.ac.uns.sep.team15.psp.bank.exception.BankUnavailableException;
 import tools.jackson.core.JacksonException;

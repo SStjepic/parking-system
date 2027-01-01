@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.model;
+package rs.ac.uns.sep.team15.psp.webhook.model;
 
 import java.time.Instant;
 import java.time.Duration;

@@ -24,7 +24,6 @@ import rs.ac.uns.sep.team15.psp.bank.client.BankPaymentClient;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPayment;
 import rs.ac.uns.sep.team15.psp.bank.model.BankPaymentStatus;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
-import rs.ac.uns.sep.team15.psp.bank.repository.MerchantWebhookEventRepository;
 import rs.ac.uns.sep.team15.psp.integration.CredentialGenerator;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegration;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;
@@ -41,6 +40,7 @@ import rs.ac.uns.sep.team15.psp.transactions.repository.MerchantRefundRequestRep
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
 import rs.ac.uns.sep.team15.psp.transactions.service.MerchantRefundService;
 import rs.ac.uns.sep.team15.psp.transactions.service.RefundJob;
+import rs.ac.uns.sep.team15.psp.webhook.repository.MerchantWebhookEventRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;

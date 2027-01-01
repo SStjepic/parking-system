@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.service;
+package rs.ac.uns.sep.team15.psp.webhook.service;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,9 +15,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
-import rs.ac.uns.sep.team15.psp.bank.client.DeliveryResult;
-import rs.ac.uns.sep.team15.psp.bank.client.MerchantWebhookClient;
-import rs.ac.uns.sep.team15.psp.bank.dto.WebhookJob;
+import rs.ac.uns.sep.team15.psp.webhook.client.DeliveryResult;
+import rs.ac.uns.sep.team15.psp.webhook.client.MerchantWebhookClient;
+import rs.ac.uns.sep.team15.psp.webhook.dto.WebhookJob;
 
 /**
  * Delivers outbox events to merchants. Isolation per merchant (performance scenarios 2 and 3):

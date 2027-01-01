@@ -56,6 +56,7 @@ Out:
   | `EXPIRED` | `EXPIRED` |
   | `CREATED` / `REVERSED` | ignored until reversal/refund handling exists |
 
+- The PSP's shared `PaymentOutcomeService` applies final payment outcomes, records status history, and queues the merchant webhook in the same transaction. Bank-specific callback validation and status mapping remain in the Bank integration.
 - PSP and Bank initialization remain idempotent on their documented keys.
 - Browser payment success is never used as the sole transaction confirmation.
 
