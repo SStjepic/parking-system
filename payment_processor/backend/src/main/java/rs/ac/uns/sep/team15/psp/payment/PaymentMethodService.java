@@ -48,7 +48,7 @@ public class PaymentMethodService {
         long activeCount = rows.values().stream().filter(MerchantPaymentMethod::isActive).count();
 
         return methodRepository.findAll().stream()
-                .sorted(Comparator.comparing(PaymentMethod::getCode))
+                .sorted(Comparator.comparing(method -> method.getCode().value()))
                 .map(m -> toView(m, rows.get(m.getId()), activeCount))
                 .toList();
     }
@@ -136,7 +136,10 @@ public class PaymentMethodService {
     /** Koristi se pri kreiranju transakcije i na stranici izbora plaćanja. */
     @Transactional(readOnly = true)
     public List<PaymentMethodCode> availableCodes(UUID merchantId) {
-        return merchantMethodRepository.findAvailableCodes(merchantId, MerchantMethodStatus.ACTIVE);
+        return merchantMethodRepository.findAvailableCodeValues(merchantId, MerchantMethodStatus.ACTIVE.name())
+                .stream()
+                .map(PaymentMethodCode::of)
+                .toList();
     }
 
     /** Retrieves credentials for an already-selected transaction, including after later deactivation. */

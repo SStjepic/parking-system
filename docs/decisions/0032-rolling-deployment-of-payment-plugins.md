@@ -1,6 +1,6 @@
 # 0032: Rolling deployment of payment plugins
 
-- **Status:** Accepted
+- **Status:** Superseded by 0033
 - **Date:** 2027-01-02
 - **Author:** team
 - **Affects:** PSP, payment plugins, deployment

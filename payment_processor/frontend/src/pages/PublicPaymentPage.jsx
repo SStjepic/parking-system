@@ -194,7 +194,7 @@ export function PublicPaymentPage({ token }) {
       setProviderQuote(hasProviderQuote
         ? { amount: response.providerAmount, currency: response.providerCurrency }
         : null);
-      setAutoRedirect(!hasProviderQuote);
+      setAutoRedirect(!hasProviderQuote || (response.method ?? method) === "PAYPAL");
       if (response.redirectUrl && !redirectUrl) {
         setSubmitError("The payment provider returned an invalid next-step link. Please contact the merchant.");
       }
@@ -280,7 +280,7 @@ export function PublicPaymentPage({ token }) {
                             className="size-4 accent-indigo-600"
                           />
                           <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-indigo-700 shadow-sm ring-1 ring-slate-200" aria-hidden="true">
-                            {method.code === "CARD" ? <CardIcon /> : method.code === "QR" ? <QrIcon /> : method.code === "PAYPAL" ? "PP" : method.code?.slice(0, 2)}
+                            {method.code.slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold text-slate-900">{method.name}</span>
@@ -448,24 +448,6 @@ function UnavailableState({ message, onRetry }) {
         </button>
       )}
     </section>
-  );
-}
-
-function CardIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-6" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 10h18M7 15h4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function QrIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-6" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
-      <path d="M14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }
 

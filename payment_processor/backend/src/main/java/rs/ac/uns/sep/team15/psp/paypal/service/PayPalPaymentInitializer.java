@@ -47,7 +47,7 @@ public class PayPalPaymentInitializer {
 
         Instant now = clock.instant();
         if (transaction.getStatus() == TransactionStatus.PENDING
-                && transaction.getPaymentMethod() == PaymentMethodCode.PAYPAL) {
+                && PaymentMethodCode.PAYPAL.equals(transaction.getPaymentMethod())) {
             return session(transaction, loadPayment(transaction), true);
         }
 
@@ -56,7 +56,8 @@ public class PayPalPaymentInitializer {
             throw TransactionException.expired();
         }
         if (status != TransactionStatus.CREATED
-                || !paymentMethodService.availableCodes(transaction.getMerchantId()).contains(PaymentMethodCode.PAYPAL)) {
+                || !paymentMethodService.availableCodes(transaction.getMerchantId())
+                .contains(PaymentMethodCode.PAYPAL)) {
             throw TransactionException.methodNotAvailable();
         }
 
@@ -81,7 +82,7 @@ public class PayPalPaymentInitializer {
                 .orElseThrow(TransactionException::notFound);
         PayPalPayment payment = loadPayment(transaction);
         if (transaction.getStatus() != TransactionStatus.PENDING
-                || transaction.getPaymentMethod() != PaymentMethodCode.PAYPAL) {
+                || !PaymentMethodCode.PAYPAL.equals(transaction.getPaymentMethod())) {
             throw TransactionException.invalidState();
         }
         payment.attachQuote(quote, clock.instant());
@@ -94,7 +95,7 @@ public class PayPalPaymentInitializer {
                 .orElseThrow(TransactionException::notFound);
         PayPalPayment payment = loadPayment(transaction);
         if (transaction.getStatus() != TransactionStatus.PENDING
-                || transaction.getPaymentMethod() != PaymentMethodCode.PAYPAL
+                || !PaymentMethodCode.PAYPAL.equals(transaction.getPaymentMethod())
                 || !payment.hasQuote()) {
             throw TransactionException.invalidState();
         }
@@ -106,7 +107,7 @@ public class PayPalPaymentInitializer {
     public PayPalCaptureSession beginCapture(String token, String orderId) {
         PspTransaction transaction = transactionRepository.findByPaymentTokenForUpdate(token)
                 .orElseThrow(TransactionException::notFound);
-        if (transaction.getPaymentMethod() != PaymentMethodCode.PAYPAL) {
+        if (!PaymentMethodCode.PAYPAL.equals(transaction.getPaymentMethod())) {
             throw TransactionException.invalidState();
         }
 
@@ -162,7 +163,7 @@ public class PayPalPaymentInitializer {
     public TransactionStatus cancel(String token, String orderId) {
         PspTransaction transaction = transactionRepository.findByPaymentTokenForUpdate(token)
                 .orElseThrow(TransactionException::notFound);
-        if (transaction.getPaymentMethod() != PaymentMethodCode.PAYPAL) {
+        if (!PaymentMethodCode.PAYPAL.equals(transaction.getPaymentMethod())) {
             throw TransactionException.invalidState();
         }
         PayPalPayment payment = loadPayment(transaction);

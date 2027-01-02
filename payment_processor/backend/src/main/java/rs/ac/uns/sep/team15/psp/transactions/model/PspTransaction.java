@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -16,6 +17,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
+import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCodeJpaConverter;
 
 @Entity
 @Table(name = "transactions")
@@ -47,7 +49,7 @@ public class PspTransaction {
     @Column(nullable = false, length = 16)
     private TransactionStatus status;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = PaymentMethodCodeJpaConverter.class)
     @Column(name = "payment_method", length = 16)
     private PaymentMethodCode paymentMethod;
 

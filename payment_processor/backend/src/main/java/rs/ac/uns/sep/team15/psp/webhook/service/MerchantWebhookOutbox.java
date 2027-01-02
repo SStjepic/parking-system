@@ -71,7 +71,7 @@ public class MerchantWebhookOutbox {
                 transactionMapper.formatAmount(tx),
                 tx.getCurrency(),
                 occurredAt.toString(),
-                tx.getPaymentMethod() == null ? null : tx.getPaymentMethod().name(),
+                tx.getPaymentMethod() == null ? null : tx.getPaymentMethod().value(),
                 status == TransactionStatus.SUCCESS ? globalTransactionId : null);
 
         repository.save(MerchantWebhookEvent.create(
@@ -98,7 +98,7 @@ public class MerchantWebhookOutbox {
                 transactionMapper.formatAmount(tx),
                 tx.getCurrency(),
                 occurredAt.toString(),
-                tx.getPaymentMethod() == null ? null : tx.getPaymentMethod().name(),
+                tx.getPaymentMethod() == null ? null : tx.getPaymentMethod().value(),
                 globalTransactionId);
 
         repository.save(MerchantWebhookEvent.create(eventId, tx.getId(), tx.getMerchantId(), REFUND_EVENT,

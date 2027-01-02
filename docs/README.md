@@ -68,7 +68,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0001: Systems reference each other only by business identifiers](decisions/0001-business-identifiers-between-systems.md)
 - [0002: One parking order per PSP transaction; sessions activate only on confirmed payment](decisions/0002-parking-order-per-transaction.md)
 - [0003: Idempotent transaction initialization](decisions/0003-idempotent-transaction-init.md)
-- [0004: Payment methods are plugin services](decisions/0004-payment-methods-as-plugins.md)
+- [0004: Payment methods are plugin services](decisions/0004-payment-methods-as-plugins.md) (Superseded by 0033)
 - [0005: Status notifications use a retrying outbox](decisions/0005-status-notifications-outbox.md)
 - [0006: Card data storage](decisions/0006-card-data-storage.md)
 - [0007: Bank mobile app uses React Native](decisions/0007-bank-mobile-app-react-native.md)
@@ -96,7 +96,8 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Accepted)
 - [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
 - [0031: Run the initial PayPal checkout inside the PSP](decisions/0031-paypal-checkout-in-psp.md) (Proposed)
-- [0032: Rolling deployment of payment plugins](decisions/0032-rolling-deployment-of-payment-plugins.md)
+- [0032: Rolling deployment of payment plugins](decisions/0032-rolling-deployment-of-payment-plugins.md) (Superseded by 0033)
+- [0033: In-process payment strategies](decisions/0033-in-process-payment-strategies.md)
 
 ### API contracts
 
