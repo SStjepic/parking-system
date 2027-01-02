@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.repository;
+package rs.ac.uns.sep.team15.psp.webhook.repository;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -13,8 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
-import rs.ac.uns.sep.team15.psp.bank.model.MerchantWebhookEvent;
-import rs.ac.uns.sep.team15.psp.bank.model.WebhookEventStatus;
+import rs.ac.uns.sep.team15.psp.webhook.model.MerchantWebhookEvent;
+import rs.ac.uns.sep.team15.psp.webhook.model.WebhookEventStatus;
 
 public interface MerchantWebhookEventRepository extends JpaRepository<MerchantWebhookEvent, UUID> {
 

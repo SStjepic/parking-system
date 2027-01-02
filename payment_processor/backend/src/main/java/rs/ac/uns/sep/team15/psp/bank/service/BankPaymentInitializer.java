@@ -30,6 +30,7 @@ import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatusHistory;
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
 import rs.ac.uns.sep.team15.psp.transactions.repository.TransactionStatusHistoryRepository;
+import rs.ac.uns.sep.team15.psp.transactions.service.PaymentOutcomeService;
 
 /**
  * The two short database steps around the bank call:
@@ -45,7 +46,7 @@ public class BankPaymentInitializer {
             EnumSet.of(PaymentMethodCode.CARD, PaymentMethodCode.QR);
 
     private final PspTransactionRepository transactionRepository;
-    private final ParkingWebhookOutbox webhookOutbox;
+    private final PaymentOutcomeService outcomes;
     private final TransactionStatusHistoryRepository historyRepository;
     private final BankPaymentRepository bankPaymentRepository;
     private final MerchantRepository merchantRepository;
@@ -121,11 +122,7 @@ public class BankPaymentInitializer {
             return;
         }
         Instant now = clock.instant();
-        TransactionStatus previous = tx.getStatus();
-        tx.changeStatus(TransactionStatus.ERROR, now);
-        historyRepository.save(new TransactionStatusHistory(
-                tx.getId(), previous, tx.getStatus(), StatusChangeSource.BANK_INIT_REJECTED, now));
-        webhookOutbox.enqueue(tx, null, now);
+        outcomes.settle(tx, TransactionStatus.ERROR, now, StatusChangeSource.BANK_INIT_REJECTED);
     }
 
     private BankPaymentSession resume(PspTransaction tx) {

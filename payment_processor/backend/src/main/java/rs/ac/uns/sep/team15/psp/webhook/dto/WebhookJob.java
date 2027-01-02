@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.dto;
+package rs.ac.uns.sep.team15.psp.webhook.dto;
 
 import java.util.UUID;
 

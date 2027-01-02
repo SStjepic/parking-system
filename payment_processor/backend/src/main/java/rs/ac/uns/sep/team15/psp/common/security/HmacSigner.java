@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.config;
+package rs.ac.uns.sep.team15.psp.common.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
 /**
- * HMAC-SHA256 signing shared by both directions of the PSP <-> Bank contracts.
+ * HMAC-SHA256 signing for timestamped PSP integration requests and callbacks.
  * Signed string: timestamp + "\n" + METHOD + "\n" + raw path and query + "\n" + exact body bytes.
  */
 @Component

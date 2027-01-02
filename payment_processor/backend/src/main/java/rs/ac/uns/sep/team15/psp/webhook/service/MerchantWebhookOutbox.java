@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.service;
+package rs.ac.uns.sep.team15.psp.webhook.service;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -13,18 +13,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import rs.ac.uns.sep.team15.psp.bank.config.WebhookProperties;
-import rs.ac.uns.sep.team15.psp.bank.dto.MerchantWebhookPayload;
-import rs.ac.uns.sep.team15.psp.bank.dto.WebhookJob;
-import rs.ac.uns.sep.team15.psp.bank.model.MerchantWebhookEvent;
-import rs.ac.uns.sep.team15.psp.bank.model.WebhookEventStatus;
-import rs.ac.uns.sep.team15.psp.bank.repository.MerchantWebhookEventRepository;
 import rs.ac.uns.sep.team15.psp.transactions.mapper.TransactionMapper;
 import rs.ac.uns.sep.team15.psp.transactions.model.PspTransaction;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
+import rs.ac.uns.sep.team15.psp.webhook.config.WebhookProperties;
+import rs.ac.uns.sep.team15.psp.webhook.dto.MerchantWebhookPayload;
+import rs.ac.uns.sep.team15.psp.webhook.dto.WebhookJob;
+import rs.ac.uns.sep.team15.psp.webhook.model.MerchantWebhookEvent;
+import rs.ac.uns.sep.team15.psp.webhook.model.WebhookEventStatus;
+import rs.ac.uns.sep.team15.psp.webhook.repository.MerchantWebhookEventRepository;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -32,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class ParkingWebhookOutbox {
+public class MerchantWebhookOutbox {
 
     private static final String PAYMENT_EVENT = "PAYMENT";
     private static final String REFUND_EVENT = "REFUND";
@@ -49,8 +48,8 @@ public class ParkingWebhookOutbox {
      * Call this in the same database transaction that moved the transaction to its final status.
      * MANDATORY: failing fast beats silently writing the event outside that transaction.
      *
-     * @param globalTransactionId the bank's reference, used only for a SUCCESS event
-     * @param occurredAt          when the PSP reached this status (for SUCCESS: when the bank reserved the funds)
+     * @param globalTransactionId bank reference for supported bank methods; null otherwise
+     * @param occurredAt          when the PSP reached this status (for SUCCESS: when the provider confirmed funds)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enqueue(PspTransaction tx, String globalTransactionId, Instant occurredAt) {

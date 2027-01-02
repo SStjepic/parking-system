@@ -20,6 +20,7 @@ import rs.ac.uns.sep.team15.psp.bank.model.CallbackOutcome;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankCallbackEventRepository;
 import rs.ac.uns.sep.team15.psp.bank.repository.BankPaymentRepository;
 import rs.ac.uns.sep.team15.psp.transactions.service.MerchantRefundService;
+import rs.ac.uns.sep.team15.psp.transactions.service.PaymentOutcomeService;
 import rs.ac.uns.sep.team15.psp.transactions.model.PspTransaction;
 import rs.ac.uns.sep.team15.psp.transactions.model.StatusChangeSource;
 import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatus;
@@ -27,6 +28,7 @@ import rs.ac.uns.sep.team15.psp.transactions.model.TransactionStatusHistory;
 import rs.ac.uns.sep.team15.psp.transactions.repository.PspTransactionRepository;
 import rs.ac.uns.sep.team15.psp.transactions.repository.TransactionStatusHistoryRepository;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
+import rs.ac.uns.sep.team15.psp.webhook.service.MerchantWebhookOutbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -185,13 +187,14 @@ class BankCallbackProcessorTests {
         private final PspTransactionRepository transactions = mock(PspTransactionRepository.class);
         private final TransactionStatusHistoryRepository historyRepository =
                 mock(TransactionStatusHistoryRepository.class);
-        private final ParkingWebhookOutbox outbox = mock(ParkingWebhookOutbox.class);
+        private final MerchantWebhookOutbox outbox = mock(MerchantWebhookOutbox.class);
         private final MerchantRefundService refunds = mock(MerchantRefundService.class);
         private final BankPayment payment = mock(BankPayment.class);
         private final PspTransaction transaction = PspTransaction.create(MERCHANT_ID, "order-1", AMOUNT,
                 "USD", PSP_TIMESTAMP, "payment-token", NOW.plusSeconds(600), NOW);
+        private final PaymentOutcomeService outcomes = new PaymentOutcomeService(historyRepository, outbox);
         private final BankCallbackProcessor processor = new BankCallbackProcessor(payments, events, transactions,
-                historyRepository, outbox, refunds, Clock.fixed(NOW, ZoneOffset.UTC));
+                outcomes, refunds, Clock.fixed(NOW, ZoneOffset.UTC));
 
         private Fixture(TransactionStatus initialStatus) {
             ReflectionTestUtils.setField(transaction, "id", TRANSACTION_ID);

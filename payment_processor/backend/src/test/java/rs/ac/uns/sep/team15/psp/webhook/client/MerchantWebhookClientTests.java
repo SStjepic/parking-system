@@ -1,4 +1,4 @@
-package rs.ac.uns.sep.team15.psp.bank.client;
+package rs.ac.uns.sep.team15.psp.webhook.client;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -13,8 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import rs.ac.uns.sep.team15.psp.bank.config.HmacSigner;
-import rs.ac.uns.sep.team15.psp.bank.dto.WebhookJob;
+import rs.ac.uns.sep.team15.psp.common.security.HmacSigner;
+import rs.ac.uns.sep.team15.psp.webhook.dto.WebhookJob;
 import rs.ac.uns.sep.team15.psp.email.SecretCipher;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegration;
 import rs.ac.uns.sep.team15.psp.integration.MerchantIntegrationRepository;
@@ -29,7 +29,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.http.HttpMethod.POST;
 
-class ParkingWebhookClientTests {
+class MerchantWebhookClientTests {
 
     private static final Instant NOW = Instant.parse("2027-01-18T16:30:00Z");
     private static final UUID MERCHANT_ID = UUID.randomUUID();
@@ -53,7 +53,7 @@ class ParkingWebhookClientTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         HmacSigner signer = new HmacSigner();
-        ParkingWebhookClient client = new ParkingWebhookClient(builder.build(), integrations, cipher, signer,
+        MerchantWebhookClient client = new MerchantWebhookClient(builder.build(), integrations, cipher, signer,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         String timestamp = String.valueOf(NOW.getEpochSecond());
         byte[] body = PAYLOAD.getBytes(StandardCharsets.UTF_8);

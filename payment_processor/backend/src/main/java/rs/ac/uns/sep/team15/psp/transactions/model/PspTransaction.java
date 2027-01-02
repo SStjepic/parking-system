@@ -116,7 +116,7 @@ public class PspTransaction {
         this.status = next;
         this.updatedAt = now;
     }
-    /** The only allowed move out of a failed state: the bank confirms money after the failure was reported. */
+    /** The only allowed move out of a failed state: a payment provider confirms funds after failure was reported. */
     public void confirmLatePayment(Instant now) {
         if (status != TransactionStatus.FAILED && status != TransactionStatus.ERROR
                 && status != TransactionStatus.EXPIRED) {
