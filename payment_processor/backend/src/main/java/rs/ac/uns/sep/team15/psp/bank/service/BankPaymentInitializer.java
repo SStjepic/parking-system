@@ -3,7 +3,6 @@ package rs.ac.uns.sep.team15.psp.bank.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -43,7 +42,7 @@ import rs.ac.uns.sep.team15.psp.transactions.service.PaymentOutcomeService;
 public class BankPaymentInitializer {
 
     private static final Set<PaymentMethodCode> BANK_METHODS =
-            EnumSet.of(PaymentMethodCode.CARD, PaymentMethodCode.QR);
+            Set.of(PaymentMethodCode.CARD, PaymentMethodCode.QR);
 
     private final PspTransactionRepository transactionRepository;
     private final PaymentOutcomeService outcomes;
@@ -64,7 +63,7 @@ public class BankPaymentInitializer {
                 .orElseThrow(TransactionException::notFound);
 
         // Double click or refresh with the same method: continue where the first request stopped.
-        if (tx.getStatus() == TransactionStatus.PENDING && tx.getPaymentMethod() == method) {
+        if (tx.getStatus() == TransactionStatus.PENDING && method.equals(tx.getPaymentMethod())) {
             return resume(tx);
         }
 
@@ -145,7 +144,7 @@ public class BankPaymentInitializer {
                 tx.getCurrency(),
                 payment.getStan(),
                 payment.getPspTimestamp().toString(),
-                method.name(),
+                method.value(),
                 returnUrl(tx));
     }
 

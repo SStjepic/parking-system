@@ -4,16 +4,16 @@ This folder is the single place for design knowledge. Read the relevant docs bef
 
 ## Map
 
-| Path | What goes there | Who updates it |
-| --- | --- | --- |
-| `SEP - Specifikacija 2026_2027.pdf` | Course specification (Serbian). The source of truth for requirements. | Nobody |
-| `diagrams/` | Exported system design, data model and sequence diagrams. Re-export after editing. | Anyone, after team agreement |
-| `architecture.md` | How the three systems fit together: responsibilities, payment flow, identifiers, trust boundaries | Anyone, when the big picture changes |
-| `decisions/` | Architecture Decision Records (ADRs): one file per decision, and why | Whoever makes the decision |
-| `api/` | Cross-system API contracts (requests, responses, auth, errors, retries) | The provider side. Changes are agreed with the consumer. |
-| `features/` | One doc per feature: scope, flows, rules, edge cases, how to test | The feature owner |
-| `security/pci-dss.md` | PCI DSS requirement → implemented control → where in the code | Whoever implements a control |
-| `open-questions.md` | Unresolved questions and known design gaps | Anyone |
+| Path                                | What goes there                                                                                   | Who updates it                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `SEP - Specifikacija 2026_2027.pdf` | Course specification (Serbian). The source of truth for requirements.                             | Nobody                                                   |
+| `diagrams/`                         | Exported system design, data model and sequence diagrams. Re-export after editing.                | Anyone, after team agreement                             |
+| `architecture.md`                   | How the three systems fit together: responsibilities, payment flow, identifiers, trust boundaries | Anyone, when the big picture changes                     |
+| `decisions/`                        | Architecture Decision Records (ADRs): one file per decision, and why                              | Whoever makes the decision                               |
+| `api/`                              | Cross-system API contracts (requests, responses, auth, errors, retries)                           | The provider side. Changes are agreed with the consumer. |
+| `features/`                         | One doc per feature: scope, flows, rules, edge cases, how to test                                 | The feature owner                                        |
+| `security/pci-dss.md`               | PCI DSS requirement → implemented control → where in the code                                     | Whoever implements a control                             |
+| `open-questions.md`                 | Unresolved questions and known design gaps                                                        | Anyone                                                   |
 
 Add a new folder only when an existing one clearly doesn't fit, for example `performance/` once load tests start.
 
@@ -21,19 +21,19 @@ Add a new folder only when an existing one clearly doesn't fit, for example `per
 
 This is a 4-member team. The split follows "Kontrolne tačke" in the spec.
 
-| Area | KT1 | KO | Owner |
-| --- | --- | --- | --- |
-| Design, data model, sequence diagrams | all | | team |
-| PSP dashboard (client + admin portal) | student 1 | | |
-| Card payment + payment form validation | student 2 | | |
-| Parking system + parking session activation | student 3 | | |
-| QR code payment (IPS NBS) + bank mobile app | student 4 | | |
-| PayPal payment | | student 1 | |
-| Parking session extension + expiry notifications | | student 2 | |
-| Crypto payment | | student 3 | |
-| Special cases 1–8 | | student 4 | |
-| Performance tests (1 scenario each) | | everyone | |
-| Security (PCI DSS), high availability, PSP scaling | | all | team |
+| Area                                               | KT1       | KO        | Owner |
+| -------------------------------------------------- | --------- | --------- | ----- |
+| Design, data model, sequence diagrams              | all       |           | team  |
+| PSP dashboard (client + admin portal)              | student 1 |           |       |
+| Card payment + payment form validation             | student 2 |           |       |
+| Parking system + parking session activation        | student 3 |           |       |
+| QR code payment (IPS NBS) + bank mobile app        | student 4 |           |       |
+| PayPal payment                                     |           | student 1 |       |
+| Parking session extension + expiry notifications   |           | student 2 |       |
+| Crypto payment                                     |           | student 3 |       |
+| Special cases 1–8                                  |           | student 4 |       |
+| Performance tests (1 scenario each)                |           | everyone  |       |
+| Security (PCI DSS), high availability, PSP scaling |           | all       | team  |
 
 Fill in the owner names. A feature doc names its owner, too.
 
@@ -55,7 +55,7 @@ Write an ADR when you choose between real alternatives that others will build on
 
 ### API contracts (`api/`)
 
-Every HTTP API that another system calls has a contract file, written *before* implementation, which both sides implement against. Examples: parking → PSP init, PSP → parking webhook, PSP → bank, PSP → plugin. Copy `api/template.md`. Breaking changes need the consumer owner's agreement and a note in the PR.
+Every HTTP API that another system calls has a contract file, written _before_ implementation, which both sides implement against. Examples: parking → PSP init, PSP → parking webhook, PSP → bank, PSP → plugin. Copy `api/template.md`. Breaking changes need the consumer owner's agreement and a note in the PR.
 
 ### Features (`features/`)
 
@@ -68,7 +68,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0001: Systems reference each other only by business identifiers](decisions/0001-business-identifiers-between-systems.md)
 - [0002: One parking order per PSP transaction; sessions activate only on confirmed payment](decisions/0002-parking-order-per-transaction.md)
 - [0003: Idempotent transaction initialization](decisions/0003-idempotent-transaction-init.md)
-- [0004: Payment methods are plugin services](decisions/0004-payment-methods-as-plugins.md)
+- [0004: Payment methods are plugin services](decisions/0004-payment-methods-as-plugins.md) (Superseded by 0033)
 - [0005: Status notifications use a retrying outbox](decisions/0005-status-notifications-outbox.md)
 - [0006: Card data storage](decisions/0006-card-data-storage.md)
 - [0007: Bank mobile app uses React Native](decisions/0007-bank-mobile-app-react-native.md)
@@ -95,6 +95,9 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
 - [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Accepted)
 - [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
+- [0031: Run the initial PayPal checkout inside the PSP](decisions/0031-paypal-checkout-in-psp.md) (Proposed)
+- [0032: Rolling deployment of payment plugins](decisions/0032-rolling-deployment-of-payment-plugins.md) (Superseded by 0033)
+- [0033: In-process payment strategies](decisions/0033-in-process-payment-strategies.md)
 
 ### API contracts
 
@@ -105,6 +108,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
 - [Parking → PSP: transaction initialization and full refund](api/parking-psp.md) (implemented for current bank-backed methods; status query remains open)
 - [PSP → Parking: signed payment/refund webhooks and return redirect](api/psp-parking.md) (Parking receiver and PSP outbox implemented)
+- [PSP → PayPal Orders v2 API](api/psp-paypal.md) (implemented)
 
 ### Features
 
@@ -121,5 +125,6 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [PSP login](features/psp-login.md) (student 1)
 - [PSP merchant integration configuration](features/psp-merchant-integration.md) (student 1)
 - [PSP Bank payment integration](features/psp-bank-payment-integration.md) (student 1 and student 2)
+- [PayPal checkout](features/paypal-payment.md) (student 1)
 - [Parking payment confirmation and return](features/parking-payment-confirmation.md) (student 3)
 - [Local Docker and integration configuration](features/local-docker-and-integration-config.md) (team)

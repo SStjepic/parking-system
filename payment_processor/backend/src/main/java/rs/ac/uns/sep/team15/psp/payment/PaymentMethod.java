@@ -17,7 +17,7 @@ public class PaymentMethod {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = PaymentMethodCodeJpaConverter.class)
     @Column(nullable = false, unique = true, length = 16)
     private PaymentMethodCode code;
 
@@ -26,4 +26,12 @@ public class PaymentMethod {
 
     @Column(name = "enabled_globally", nullable = false)
     private boolean enabledGlobally;
+
+    public static PaymentMethod register(PaymentMethodCode code, String name) {
+        PaymentMethod method = new PaymentMethod();
+        method.code = code;
+        method.name = name;
+        method.enabledGlobally = true;
+        return method;
+    }
 }

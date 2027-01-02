@@ -4,13 +4,15 @@ import { publicPaymentApi } from "../api/client.js";
 const STATUS_DETAILS = {
   CREATED: {
     label: "Awaiting payment method",
-    message: "Choose one of the payment methods available for this transaction.",
+    message:
+      "Choose one of the payment methods available for this transaction.",
     colors: "border-indigo-200 bg-indigo-50 text-indigo-900",
     icon: "○",
   },
   PENDING: {
     label: "Payment processing",
-    message: "Your payment method was submitted. Waiting for the payment provider to confirm the result.",
+    message:
+      "Your payment method was submitted. Waiting for the payment provider to confirm the result.",
     colors: "border-amber-200 bg-amber-50 text-amber-900",
     icon: "…",
   },
@@ -22,7 +24,8 @@ const STATUS_DETAILS = {
   },
   FAILED: {
     label: "Payment declined",
-    message: "The payment could not be completed. Contact the merchant if you need help.",
+    message:
+      "The payment could not be completed. Contact the merchant if you need help.",
     colors: "border-rose-200 bg-rose-50 text-rose-900",
     icon: "!",
   },
@@ -34,7 +37,8 @@ const STATUS_DETAILS = {
   },
   EXPIRED: {
     label: "Payment link expired",
-    message: "This payment link is no longer active. Return to the merchant to start again.",
+    message:
+      "This payment link is no longer active. Return to the merchant to start again.",
     colors: "border-slate-200 bg-slate-100 text-slate-800",
     icon: "–",
   },
@@ -51,6 +55,20 @@ export function PublicPaymentPage({ token }) {
   const [statusInfo, setStatusInfo] = useState(null);
   const [statusError, setStatusError] = useState(null);
   const [nextPaymentUrl, setNextPaymentUrl] = useState(null);
+  const [providerQuote, setProviderQuote] = useState(null);
+  const [autoRedirect, setAutoRedirect] = useState(true);
+  const [paypalActionAttempt, setPaypalActionAttempt] = useState(0);
+  const [paypalActionError, setPaypalActionError] = useState(null);
+  const [paypalActionPending, setPaypalActionPending] = useState(false);
+  const [paypalActionComplete, setPaypalActionComplete] = useState(false);
+  const paypalOrderId = new URLSearchParams(window.location.search).get(
+    "token",
+  );
+  const isPaypalCancellation =
+    new URLSearchParams(window.location.search).get("paypal") === "cancel";
+  const paypalActionInProgress = Boolean(
+    token && paypalOrderId && !paypalActionComplete && !paypalActionError,
+  );
 
   useEffect(() => {
     if (!token) return undefined;
@@ -81,8 +99,54 @@ export function PublicPaymentPage({ token }) {
     setStatusError(null);
     setSubmitError(null);
     setNextPaymentUrl(null);
+    setProviderQuote(null);
     setLoadAttempt((attempt) => attempt + 1);
   }
+
+  function retryPaypalAction() {
+    setPaypalActionError(null);
+    setPaypalActionPending(false);
+    setPaypalActionComplete(false);
+    setPaypalActionAttempt((attempt) => attempt + 1);
+  }
+
+  useEffect(() => {
+    if (!token || !paypalOrderId) return undefined;
+
+    let active = true;
+    publicPaymentApi(
+      token,
+      isPaypalCancellation ? "/paypal/cancel" : "/paypal/return",
+      {
+        method: "POST",
+        body: { orderId: paypalOrderId },
+      },
+    )
+      .then((response) => {
+        if (!active) return;
+        setStatusInfo(response);
+        setPaypalActionComplete(true);
+        setPaypalActionPending(!response.finished);
+        setPage(
+          (current) =>
+            current && {
+              ...current,
+              status: response.status,
+              methods: response.status === "CREATED" ? current.methods : [],
+            },
+        );
+        if (response.finished) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+      })
+      .catch((error) => {
+        if (active) setPaypalActionError(error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, paypalOrderId, isPaypalCancellation, paypalActionAttempt]);
 
   const paymentStatus = page?.status;
   useEffect(() => {
@@ -99,18 +163,24 @@ export function PublicPaymentPage({ token }) {
         setStatusInfo(response);
         setStatusError(null);
         if (response.status !== paymentStatus) {
-          setPage((current) => current && ({
-            ...current,
-            status: response.status,
-            methods: response.status === "CREATED" ? current.methods : [],
-          }));
+          setPage(
+            (current) =>
+              current && {
+                ...current,
+                status: response.status,
+                methods: response.status === "CREATED" ? current.methods : [],
+              },
+          );
           if (response.status !== "CREATED") setSelectedMethod("");
         }
 
-        if (!response.finished) timeoutId = window.setTimeout(checkStatus, 4000);
+        if (!response.finished)
+          timeoutId = window.setTimeout(checkStatus, 4000);
       } catch {
         if (!active) return;
-        setStatusError("We can’t refresh the payment status right now. Retrying automatically…");
+        setStatusError(
+          "We can’t refresh the payment status right now. Retrying automatically…",
+        );
         timeoutId = window.setTimeout(checkStatus, 5000);
       }
     }
@@ -129,18 +199,42 @@ export function PublicPaymentPage({ token }) {
     setSubmitting(true);
     setSubmitError(null);
     setNextPaymentUrl(null);
+    setProviderQuote(null);
     try {
       const response = await publicPaymentApi(token, "/select-method", {
         method: "POST",
         body: { method },
       });
       setSelectedMethod(response.method ?? method);
-      setPage((current) => current && ({ ...current, status: response.status, methods: [], selectedMethod: response.method ?? method }));
+      setPage(
+        (current) =>
+          current && {
+            ...current,
+            status: response.status,
+            methods: [],
+            selectedMethod: response.method ?? method,
+          },
+      );
       setStatusInfo(null);
       const redirectUrl = safeHttpUrl(response.redirectUrl);
       setNextPaymentUrl(redirectUrl);
+      const hasProviderQuote =
+        response.providerAmount && response.providerCurrency;
+      setProviderQuote(
+        hasProviderQuote
+          ? {
+              amount: response.providerAmount,
+              currency: response.providerCurrency,
+            }
+          : null,
+      );
+      setAutoRedirect(
+        !hasProviderQuote || (response.method ?? method) === "PAYPAL",
+      );
       if (response.redirectUrl && !redirectUrl) {
-        setSubmitError("The payment provider returned an invalid next-step link. Please contact the merchant.");
+        setSubmitError(
+          "The payment provider returned an invalid next-step link. Please contact the merchant.",
+        );
       }
     } catch (error) {
       setSubmitError(error.message);
@@ -153,23 +247,37 @@ export function PublicPaymentPage({ token }) {
   }
 
   useEffect(() => {
-    if (nextPaymentUrl) {
+    if (nextPaymentUrl && autoRedirect) {
       window.location.assign(nextPaymentUrl);
     }
-  }, [nextPaymentUrl]);
+  }, [nextPaymentUrl, autoRedirect]);
 
   if (!token) {
-    return <PaymentShell><UnavailableState message="This payment link is incomplete or invalid." /></PaymentShell>;
+    return (
+      <PaymentShell>
+        <UnavailableState message="This payment link is incomplete or invalid." />
+      </PaymentShell>
+    );
   }
 
   if (loading) {
-    return <PaymentShell><LoadingState /></PaymentShell>;
+    return (
+      <PaymentShell>
+        <LoadingState />
+      </PaymentShell>
+    );
   }
 
   if (loadError || !page) {
     return (
       <PaymentShell>
-        <UnavailableState message={loadError ?? "We couldn’t load the payment details. The link may be invalid or expired."} onRetry={retryPage} />
+        <UnavailableState
+          message={
+            loadError ??
+            "We couldn’t load the payment details. The link may be invalid or expired."
+          }
+          onRetry={retryPage}
+        />
       </PaymentShell>
     );
   }
@@ -183,10 +291,18 @@ export function PublicPaymentPage({ token }) {
     <PaymentShell>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-6 sm:px-9 sm:py-8">
-          <p className="text-sm font-semibold text-indigo-700">Payment request</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Complete your payment</h1>
+          <p className="text-sm font-semibold text-indigo-700">
+            Payment request
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+            Complete your payment
+          </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            You’re paying <span className="font-semibold text-slate-900">{page.merchantName}</span>.
+            You’re paying{" "}
+            <span className="font-semibold text-slate-900">
+              {page.merchantName}
+            </span>
+            .
           </p>
         </div>
 
@@ -194,14 +310,23 @@ export function PublicPaymentPage({ token }) {
           <main className="space-y-6 p-6 sm:p-9">
             <section aria-labelledby="payment-method-title">
               <div className="mb-4">
-                <h2 id="payment-method-title" className="text-lg font-semibold tracking-tight text-slate-900">Choose a payment method</h2>
-                <p className="mt-1 text-sm text-slate-600">Select an available option to continue.</p>
+                <h2
+                  id="payment-method-title"
+                  className="text-lg font-semibold tracking-tight text-slate-900"
+                >
+                  Choose a payment method
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Select an available option to continue.
+                </p>
               </div>
 
               {canChooseMethod ? (
                 <form onSubmit={submitMethod}>
                   <fieldset disabled={submitting}>
-                    <legend className="sr-only">Available payment methods</legend>
+                    <legend className="sr-only">
+                      Available payment methods
+                    </legend>
                     <div className="space-y-3">
                       {page.methods.map((method) => (
                         <label
@@ -223,12 +348,19 @@ export function PublicPaymentPage({ token }) {
                             }}
                             className="size-4 accent-indigo-600"
                           />
-                          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-indigo-700 shadow-sm ring-1 ring-slate-200" aria-hidden="true">
-                            {method.code === "CARD" ? <CardIcon /> : method.code === "QR" ? <QrIcon /> : method.code?.slice(0, 2)}
+                          <span
+                            className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-indigo-700 shadow-sm ring-1 ring-slate-200"
+                            aria-hidden="true"
+                          >
+                            {method.code.slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block font-semibold text-slate-900">{method.name}</span>
-                            <span className="mt-0.5 block text-xs text-slate-500">Continue securely with this method</span>
+                            <span className="block font-semibold text-slate-900">
+                              {method.name}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-slate-500">
+                              Continue securely with this method
+                            </span>
                           </span>
                           <span className="sr-only">{method.code}</span>
                         </label>
@@ -236,81 +368,188 @@ export function PublicPaymentPage({ token }) {
                     </div>
                   </fieldset>
 
-                  {submitError && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">{submitError}</p>}
+                  {submitError && (
+                    <p
+                      role="alert"
+                      className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800"
+                    >
+                      {submitError}
+                    </p>
+                  )}
 
                   <button
                     type="submit"
                     disabled={!selectedMethod || submitting}
                     className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? "Submitting selection…" : "Continue to payment"}
+                    {submitting
+                      ? "Submitting selection…"
+                      : "Continue to payment"}
                     {!submitting && <span aria-hidden="true">→</span>}
                   </button>
                 </form>
               ) : page.status === "CREATED" ? (
                 <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm leading-6 text-slate-600">
-                  No payment methods are currently available. Contact {page.merchantName} for assistance.
+                  No payment methods are currently available. Contact{" "}
+                  {page.merchantName} for assistance.
                 </p>
               ) : (
-                <div className={`rounded-xl border p-4 ${status.colors}`} aria-live="polite">
+                <div
+                  className={`rounded-xl border p-4 ${status.colors}`}
+                  aria-live="polite"
+                >
                   <div className="flex items-start gap-3">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/70 font-semibold" aria-hidden="true">{status.icon}</span>
+                    <span
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/70 font-semibold"
+                      aria-hidden="true"
+                    >
+                      {status.icon}
+                    </span>
                     <div>
                       <p className="font-semibold">{status.label}</p>
-                      <p className="mt-1 text-sm leading-6 opacity-90">{status.message}</p>
+                      <p className="mt-1 text-sm leading-6 opacity-90">
+                        {status.message}
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {submitError && !canChooseMethod && <p role="alert" className="mt-4 text-sm text-rose-700">{submitError}</p>}
+              {submitError && !canChooseMethod && (
+                <p role="alert" className="mt-4 text-sm text-rose-700">
+                  {submitError}
+                </p>
+              )}
               {currentStatus === "PENDING" && page.selectedMethod && (
-                <button type="button" disabled={submitting}
+                <button
+                  type="button"
+                  disabled={submitting}
                   onClick={(event) => submitMethod(event, page.selectedMethod)}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                  className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                >
                   Continue existing payment
                 </button>
               )}
-              {statusError && <p role="status" className="mt-4 text-sm text-amber-800">{statusError}</p>}
+              {statusError && (
+                <p role="status" className="mt-4 text-sm text-amber-800">
+                  {statusError}
+                </p>
+              )}
 
-              {nextPaymentUrl && (
-                <a href={nextPaymentUrl} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+              {paypalActionInProgress && (
+                <p role="status" className="mt-4 text-sm text-indigo-700">
+                  Confirming your PayPal payment…
+                </p>
+              )}
+              {paypalActionPending && (
+                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                  <p role="status">PayPal has not confirmed the capture yet.</p>
+                  <button
+                    type="button"
+                    onClick={retryPaypalAction}
+                    className="mt-2 font-semibold underline underline-offset-2"
+                  >
+                    Check PayPal again
+                  </button>
+                </div>
+              )}
+              {paypalActionError && (
+                <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+                  <p role="alert">{paypalActionError}</p>
+                  <button
+                    type="button"
+                    onClick={retryPaypalAction}
+                    className="mt-2 font-semibold underline underline-offset-2"
+                  >
+                    Retry PayPal confirmation
+                  </button>
+                </div>
+              )}
+
+              {nextPaymentUrl && providerQuote && (
+                <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4">
+                  <p className="text-sm font-semibold text-indigo-950">
+                    PayPal order amount: {providerQuote.amount}{" "}
+                    {providerQuote.currency}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-indigo-800">
+                    Converted from {page.amount} {page.currency} using the
+                    current indicative Bank exchange rate.
+                  </p>
+                  <a
+                    href={nextPaymentUrl}
+                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  >
+                    Continue to PayPal <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
+              {nextPaymentUrl && !providerQuote && (
+                <a
+                  href={nextPaymentUrl}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
                   Continue to payment provider <span aria-hidden="true">→</span>
                 </a>
               )}
               {returnUrl && statusInfo?.finished && (
-                <a href={returnUrl} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
-                  Return to {page.merchantName} <span aria-hidden="true">→</span>
+                <a
+                  href={returnUrl}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  Return to {page.merchantName}{" "}
+                  <span aria-hidden="true">→</span>
                 </a>
               )}
             </section>
           </main>
 
-          <aside className="border-t border-slate-100 bg-slate-50/70 p-6 sm:p-9 lg:border-l lg:border-t-0" aria-labelledby="order-summary-title">
-            <h2 id="order-summary-title" className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Order summary</h2>
+          <aside
+            className="border-t border-slate-100 bg-slate-50/70 p-6 sm:p-9 lg:border-l lg:border-t-0"
+            aria-labelledby="order-summary-title"
+          >
+            <h2
+              id="order-summary-title"
+              className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500"
+            >
+              Order summary
+            </h2>
             <div className="mt-5 border-b border-slate-200 pb-5">
               <p className="text-sm text-slate-600">Paying</p>
-              <p className="mt-1 break-words font-semibold text-slate-900">{page.merchantName}</p>
+              <p className="mt-1 break-words font-semibold text-slate-900">
+                {page.merchantName}
+              </p>
             </div>
             <div className="flex items-end justify-between gap-4 py-5">
               <span className="text-sm text-slate-600">Total</span>
-              <span className="text-right text-2xl font-semibold tracking-tight text-slate-950">{page.amount} <span className="text-base">{page.currency}</span></span>
+              <span className="text-right text-2xl font-semibold tracking-tight text-slate-950">
+                {page.amount} <span className="text-base">{page.currency}</span>
+              </span>
             </div>
             {page.expiresAt && (
               <div className="border-t border-slate-200 pt-5">
-                <p className="text-xs font-medium text-slate-500">Payment link expires</p>
-                <p className="mt-1 text-sm font-medium text-slate-800">{formatDate(page.expiresAt)}</p>
+                <p className="text-xs font-medium text-slate-500">
+                  Payment link expires
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-800">
+                  {formatDate(page.expiresAt)}
+                </p>
               </div>
             )}
             <div className="mt-6 flex items-start gap-2.5 text-xs leading-5 text-slate-500">
               <LockIcon />
-              <p>Your payment request is linked to a private, one-time payment token. You can reopen this page to check your payment.</p>
+              <p>
+                Your payment request is linked to a private, one-time payment
+                token. You can reopen this page to check your payment.
+              </p>
             </div>
           </aside>
         </div>
       </div>
 
-      <p className="mt-5 text-center text-xs text-slate-500">Payment processing provided by PSP</p>
+      <p className="mt-5 text-center text-xs text-slate-500">
+        Payment processing provided by PSP
+      </p>
     </PaymentShell>
   );
 }
@@ -320,8 +559,13 @@ function PaymentShell({ children }) {
     <div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <header className="mb-7 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-slate-900">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">P</span>
+          <a
+            href="/"
+            className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-slate-900"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
+              P
+            </span>
             Payment Service Provider
           </a>
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">
@@ -336,9 +580,15 @@ function PaymentShell({ children }) {
 
 function LoadingState() {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm" aria-live="polite">
+    <section
+      className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm"
+      aria-live="polite"
+    >
       <div className="flex items-center gap-3">
-        <span className="size-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" aria-hidden="true" />
+        <span
+          className="size-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600"
+          aria-hidden="true"
+        />
         <p className="text-sm text-slate-600">Loading payment details…</p>
       </div>
     </section>
@@ -347,10 +597,25 @@ function LoadingState() {
 
 function UnavailableState({ message, onRetry }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9" aria-labelledby="payment-unavailable-title">
-      <div className="flex size-12 items-center justify-center rounded-full bg-rose-50 text-xl font-semibold text-rose-700" aria-hidden="true">!</div>
-      <h1 id="payment-unavailable-title" className="mt-5 text-2xl font-semibold tracking-tight text-slate-950">Payment link unavailable</h1>
-      <p role="alert" className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
+    <section
+      className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9"
+      aria-labelledby="payment-unavailable-title"
+    >
+      <div
+        className="flex size-12 items-center justify-center rounded-full bg-rose-50 text-xl font-semibold text-rose-700"
+        aria-hidden="true"
+      >
+        !
+      </div>
+      <h1
+        id="payment-unavailable-title"
+        className="mt-5 text-2xl font-semibold tracking-tight text-slate-950"
+      >
+        Payment link unavailable
+      </h1>
+      <p role="alert" className="mt-2 text-sm leading-6 text-slate-600">
+        {message}
+      </p>
       {onRetry && (
         <button
           type="button"
@@ -364,29 +629,21 @@ function UnavailableState({ message, onRetry }) {
   );
 }
 
-function CardIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-6" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 10h18M7 15h4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function QrIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-6" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
-      <path d="M14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function LockIcon() {
   return (
-    <svg viewBox="0 0 20 20" fill="none" className="mt-0.5 size-4 shrink-0" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      className="mt-0.5 size-4 shrink-0"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
       <rect x="3.5" y="8" width="13" height="9" rx="2" />
-      <path d="M6.5 8V5.5a3.5 3.5 0 0 1 7 0V8M10 11.5v2" strokeLinecap="round" />
+      <path
+        d="M6.5 8V5.5a3.5 3.5 0 0 1 7 0V8M10 11.5v2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -395,7 +652,9 @@ function safeHttpUrl(value) {
   if (!value) return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.href
+      : null;
   } catch {
     return null;
   }
@@ -404,5 +663,8 @@ function safeHttpUrl(value) {
 function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }

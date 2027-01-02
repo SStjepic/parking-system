@@ -19,6 +19,14 @@ then set `PSP_SMTP_USERNAME` to the sending Gmail address and
 `PSP_SMTP_PASSWORD` to its Google App Password. Never commit `.env` or share the
 App Password. The sender address defaults to `PSP_SMTP_USERNAME`.
 
+To configure merchant PayPal credentials, also set `PSP_PAYMENT_METHOD_CONFIG_KEY`
+to a separate, stable Base64-encoded random 32-byte key. The PSP requires it
+when encrypting PayPal client secrets and per-payment credential snapshots.
+The PayPal API defaults to sandbox; set `PSP_PAYPAL_API_BASE_URL` to
+`https://api-m.paypal.com` for production credentials and payments. Set
+`PSP_FRONTEND_BASE_URL` to the publicly reachable PSP frontend origin outside
+local development so PayPal can return buyers to the PSP.
+
 Start everything, building images and waiting for health checks:
 
 ```sh

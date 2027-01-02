@@ -1,6 +1,6 @@
 # 0004: Payment methods are plugin services
 
-- **Status:** Accepted
+- **Status:** Superseded by 0033
 - **Date:** 2026-11-29
 - **Author:** team
 - **Affects:** PSP, payment plugins

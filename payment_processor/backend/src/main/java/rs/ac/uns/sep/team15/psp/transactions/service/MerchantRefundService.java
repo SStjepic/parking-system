@@ -55,8 +55,8 @@ public class MerchantRefundService {
         if (transaction.getStatus() != TransactionStatus.SUCCESS) {
             throw TransactionException.invalidState();
         }
-        if (transaction.getPaymentMethod() != PaymentMethodCode.CARD
-                && transaction.getPaymentMethod() != PaymentMethodCode.QR) {
+        if (!PaymentMethodCode.CARD.equals(transaction.getPaymentMethod())
+                && !PaymentMethodCode.QR.equals(transaction.getPaymentMethod())) {
             throw TransactionException.methodNotAvailable();
         }
 

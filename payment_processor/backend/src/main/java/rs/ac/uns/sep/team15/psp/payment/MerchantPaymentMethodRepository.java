@@ -16,13 +16,14 @@ public interface MerchantPaymentMethodRepository extends JpaRepository<MerchantP
 
     long countByMerchantIdAndStatus(UUID merchantId, MerchantMethodStatus status);
 
-    @Query("""
-           select m.code from MerchantPaymentMethod mp
-           join PaymentMethod m on m.id = mp.methodId
-           where mp.merchantId = :merchantId
-             and mp.status = :status
-             and m.enabledGlobally = true
-           """)
-    List<PaymentMethodCode> findAvailableCodes(@Param("merchantId") UUID merchantId,
-                                               @Param("status") MerchantMethodStatus status);
+    @Query(value = """
+            select m.code
+            from merchant_payment_methods mp
+            join payment_methods m on m.id = mp.method_id
+            where mp.merchant_id = :merchantId
+              and mp.status = :status
+              and m.enabled_globally = true
+            """, nativeQuery = true)
+    List<String> findAvailableCodeValues(@Param("merchantId") UUID merchantId,
+                                         @Param("status") String status);
 }
