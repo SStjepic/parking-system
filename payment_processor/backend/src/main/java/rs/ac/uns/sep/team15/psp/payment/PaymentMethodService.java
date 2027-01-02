@@ -154,18 +154,6 @@ public class PaymentMethodService {
         return plugins.get(code).validateAndNormalize(config);
     }
 
-    /** Retrieves credentials for an already-selected transaction, including after later deactivation. */
-    @Transactional(readOnly = true)
-    public Map<String, String> configurationForTransaction(UUID merchantId, PaymentMethodCode code) {
-        PaymentMethod method = loadMethod(code);
-        MerchantPaymentMethod row = merchantMethodRepository
-                .findByMerchantIdAndMethodId(merchantId, method.getId())
-                .orElseThrow(() -> PaymentMethodException.notConfigured(code));
-        Map<String, String> config = merge(row.getConfigPublic(),
-                secretCipher.decrypt(row.getConfigSecretEnc()));
-        return plugins.get(code).validateAndNormalize(config);
-    }
-
     private PspUser currentMerchantUser(String email) {
         PspUser user = userRepository.findByEmail(PspUser.normalizeEmail(email))
                 .orElseThrow(() -> new AccessDeniedException("Unknown user"));
