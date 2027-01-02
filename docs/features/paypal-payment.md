@@ -43,17 +43,17 @@ See the [PSP → PayPal API contract](../api/psp-paypal.md) and [ADR 0031](../de
 
 ## Edge cases and special cases
 
-| Case | Handling |
-| --- | --- |
-| Missing/stale Bank rate | Leave pending and return a retryable provider-unavailable response. |
-| Unsupported source currency or amount below USD minor-unit minimum | Settle `ERROR`; no PayPal order is created. |
-| PayPal create timeout | Keep pending and retry with the same create idempotency ID. |
-| Browser return with an unknown PayPal order ID | Reject without capture or status change. |
-| Capture timeout/5xx | Keep pending and allow retry with the same capture idempotency ID. |
-| Capture response is not completed | Keep pending; do not report success. |
-| Capture response amount/currency/reference mismatch | Settle `ERROR`; do not report success. |
-| Buyer cancellation | Settle terminal `FAILED`; do not capture. |
-| Capture races with cancellation | Keep cancellation final, record the capture reference, and log a warning; no refund is available. |
+| Case                                                               | Handling                                                                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Missing/stale Bank rate                                            | Leave pending and return a retryable provider-unavailable response.                               |
+| Unsupported source currency or amount below USD minor-unit minimum | Settle `ERROR`; no PayPal order is created.                                                       |
+| PayPal create timeout                                              | Keep pending and retry with the same create idempotency ID.                                       |
+| Browser return with an unknown PayPal order ID                     | Reject without capture or status change.                                                          |
+| Capture timeout/5xx                                                | Keep pending and allow retry with the same capture idempotency ID.                                |
+| Capture response is not completed                                  | Keep pending; do not report success.                                                              |
+| Capture response amount/currency/reference mismatch                | Settle `ERROR`; do not report success.                                                            |
+| Buyer cancellation                                                 | Settle terminal `FAILED`; do not capture.                                                         |
+| Capture races with cancellation                                    | Keep cancellation final, record the capture reference, and log a warning; no refund is available. |
 
 ## Security
 

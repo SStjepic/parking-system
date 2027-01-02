@@ -4,16 +4,16 @@ This folder is the single place for design knowledge. Read the relevant docs bef
 
 ## Map
 
-| Path | What goes there | Who updates it |
-| --- | --- | --- |
-| `SEP - Specifikacija 2026_2027.pdf` | Course specification (Serbian). The source of truth for requirements. | Nobody |
-| `diagrams/` | Exported system design, data model and sequence diagrams. Re-export after editing. | Anyone, after team agreement |
-| `architecture.md` | How the three systems fit together: responsibilities, payment flow, identifiers, trust boundaries | Anyone, when the big picture changes |
-| `decisions/` | Architecture Decision Records (ADRs): one file per decision, and why | Whoever makes the decision |
-| `api/` | Cross-system API contracts (requests, responses, auth, errors, retries) | The provider side. Changes are agreed with the consumer. |
-| `features/` | One doc per feature: scope, flows, rules, edge cases, how to test | The feature owner |
-| `security/pci-dss.md` | PCI DSS requirement → implemented control → where in the code | Whoever implements a control |
-| `open-questions.md` | Unresolved questions and known design gaps | Anyone |
+| Path                                | What goes there                                                                                   | Who updates it                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `SEP - Specifikacija 2026_2027.pdf` | Course specification (Serbian). The source of truth for requirements.                             | Nobody                                                   |
+| `diagrams/`                         | Exported system design, data model and sequence diagrams. Re-export after editing.                | Anyone, after team agreement                             |
+| `architecture.md`                   | How the three systems fit together: responsibilities, payment flow, identifiers, trust boundaries | Anyone, when the big picture changes                     |
+| `decisions/`                        | Architecture Decision Records (ADRs): one file per decision, and why                              | Whoever makes the decision                               |
+| `api/`                              | Cross-system API contracts (requests, responses, auth, errors, retries)                           | The provider side. Changes are agreed with the consumer. |
+| `features/`                         | One doc per feature: scope, flows, rules, edge cases, how to test                                 | The feature owner                                        |
+| `security/pci-dss.md`               | PCI DSS requirement → implemented control → where in the code                                     | Whoever implements a control                             |
+| `open-questions.md`                 | Unresolved questions and known design gaps                                                        | Anyone                                                   |
 
 Add a new folder only when an existing one clearly doesn't fit, for example `performance/` once load tests start.
 
@@ -21,19 +21,19 @@ Add a new folder only when an existing one clearly doesn't fit, for example `per
 
 This is a 4-member team. The split follows "Kontrolne tačke" in the spec.
 
-| Area | KT1 | KO | Owner |
-| --- | --- | --- | --- |
-| Design, data model, sequence diagrams | all | | team |
-| PSP dashboard (client + admin portal) | student 1 | | |
-| Card payment + payment form validation | student 2 | | |
-| Parking system + parking session activation | student 3 | | |
-| QR code payment (IPS NBS) + bank mobile app | student 4 | | |
-| PayPal payment | | student 1 | |
-| Parking session extension + expiry notifications | | student 2 | |
-| Crypto payment | | student 3 | |
-| Special cases 1–8 | | student 4 | |
-| Performance tests (1 scenario each) | | everyone | |
-| Security (PCI DSS), high availability, PSP scaling | | all | team |
+| Area                                               | KT1       | KO        | Owner |
+| -------------------------------------------------- | --------- | --------- | ----- |
+| Design, data model, sequence diagrams              | all       |           | team  |
+| PSP dashboard (client + admin portal)              | student 1 |           |       |
+| Card payment + payment form validation             | student 2 |           |       |
+| Parking system + parking session activation        | student 3 |           |       |
+| QR code payment (IPS NBS) + bank mobile app        | student 4 |           |       |
+| PayPal payment                                     |           | student 1 |       |
+| Parking session extension + expiry notifications   |           | student 2 |       |
+| Crypto payment                                     |           | student 3 |       |
+| Special cases 1–8                                  |           | student 4 |       |
+| Performance tests (1 scenario each)                |           | everyone  |       |
+| Security (PCI DSS), high availability, PSP scaling |           | all       | team  |
 
 Fill in the owner names. A feature doc names its owner, too.
 
@@ -55,7 +55,7 @@ Write an ADR when you choose between real alternatives that others will build on
 
 ### API contracts (`api/`)
 
-Every HTTP API that another system calls has a contract file, written *before* implementation, which both sides implement against. Examples: parking → PSP init, PSP → parking webhook, PSP → bank, PSP → plugin. Copy `api/template.md`. Breaking changes need the consumer owner's agreement and a note in the PR.
+Every HTTP API that another system calls has a contract file, written _before_ implementation, which both sides implement against. Examples: parking → PSP init, PSP → parking webhook, PSP → bank, PSP → plugin. Copy `api/template.md`. Breaking changes need the consumer owner's agreement and a note in the PR.
 
 ### Features (`features/`)
 

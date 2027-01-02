@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -208,12 +210,14 @@ class ExtensionPaymentWebhookTests {
         assertThat(refundRequestCount()).isEqualTo("0");
     }
 
-    @Test
-    void paymentAfterEndRequiresRefundAndKeepsExpiredSession() throws Exception {
+    @ParameterizedTest(name = "Payment confirmed {0} seconds after session end requires a refund")
+    @ValueSource(longs = {0, 1})
+    void paymentAtOrAfterEndRequiresRefundAndKeepsExpiredSession(long secondsAfterEnd) throws Exception {
         clock.set(RECEIVED_AT);
         assertThat(jobs.expireEndedSessions()).isOne();
 
-        Event payment = TestWebhooks.event(merchantOrderId, "SUCCESS", "70.00", END.plusSeconds(1).toString());
+        Event payment = TestWebhooks.event(merchantOrderId, "SUCCESS", "70.00",
+                END.plusSeconds(secondsAfterEnd).toString());
         assertThat(send(payment)).isEqualTo(200);
 
         assertThat(sessions.findById(sessionId).orElseThrow().getStatus().name()).isEqualTo("EXPIRED");

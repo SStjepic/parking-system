@@ -1,7 +1,6 @@
 package rs.ac.uns.sep.team15.psp.transactions.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import rs.ac.uns.sep.team15.psp.merchant.Merchant;
 import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
-import rs.ac.uns.sep.team15.psp.payment.PaymentMethod;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodRepository;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodService;
