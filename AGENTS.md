@@ -131,7 +131,7 @@ Docs are part of the change and are reviewed with the code. See `docs/README.md`
 
 Everything runs through Docker Compose (`docker-compose.yaml`), so a host JDK or Node is not required. Run commands from the repo root. Service names follow the pattern `<system>-{db,db-access,backend,frontend}`, where system is `bank`, `parking` or `payment-processor`.
 
-Starting the PSP backend requires `PSP_OUTBOX_KEY`, a stable Base64-encoded random 32-byte key used to encrypt temporary invitation passwords. Generate it once with `openssl rand -base64 32`, store it in the local environment or a secret manager, and never commit it. PSP invitation email uses Gmail SMTP at `smtp.gmail.com:587` with STARTTLS; set `PSP_SMTP_USERNAME` and `PSP_SMTP_PASSWORD` in a local `.env` file (see `.env.example`). Use a Google App Password, never the account password, and never commit it.
+Starting the PSP backend requires `PSP_OUTBOX_KEY`, a stable Base64-encoded random 32-byte key used to encrypt temporary invitation passwords. Generate it once with `openssl rand -base64 32`, store it in the local environment or a secret manager, and never commit it. Configuring PayPal also requires a separate stable 32-byte `PSP_PAYMENT_METHOD_CONFIG_KEY` for encrypted merchant credentials. PayPal API calls use the sandbox base URL by default; set `PSP_PAYPAL_API_BASE_URL=https://api-m.paypal.com` for production and set `PSP_FRONTEND_BASE_URL` to the publicly reachable PSP frontend origin. PSP invitation email uses Gmail SMTP at `smtp.gmail.com:587` with STARTTLS; set `PSP_SMTP_USERNAME` and `PSP_SMTP_PASSWORD` in a local `.env` file (see `.env.example`). Use a Google App Password, never the account password, and never commit it.
 
 ### Stack
 

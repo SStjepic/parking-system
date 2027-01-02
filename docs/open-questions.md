@@ -49,6 +49,9 @@ The full-refund request and signed `REFUND/REFUNDED` outcome are now defined in 
 
 ## Other
 
+- **PayPal architecture:** [ADR 0031](decisions/0031-paypal-checkout-in-psp.md) proposes an in-process PayPal implementation at the owner's request, while accepted [ADR 0004](decisions/0004-payment-methods-as-plugins.md) specifies separate plugin services. The team must decide whether to accept this deviation before choosing the architecture for crypto. Affects: team.
+- **PayPal cancel/capture race:** a PayPal capture that completes concurrently with buyer cancellation is recorded but does not reopen the terminal `FAILED` transaction; refunds are out of scope. Define reconciliation/refund handling before production use. Affects: student 1 and the team.
+- **PayPal unknown create outcomes:** retries reuse the same `PayPal-Request-Id`, but no age-based retry limit or automated reconciliation exists after provider idempotency retention expires. Define safe operations for long-lived pending attempts before production use. Affects: student 1 and the team.
 - The editable `.drawio` source of the diagrams lives outside the repo. Commit it to `docs/diagrams/`.
 - Account, IPS and authentication now use the customer pipeline; first password change and MFA enrollment stay on `/customer`. The native app has no mock mode or enrollment QR.
 - Physical-device camera, SecureStore and reachable API/web URLs require device verification. Metro tunneling does not expose the bank API.

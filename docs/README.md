@@ -95,6 +95,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0028: Parking payment confirmation: mismatches, overlap and paid time](decisions/0028-parking-payment-confirmation.md)
 - [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Accepted)
 - [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
+- [0031: Run the initial PayPal checkout inside the PSP](decisions/0031-paypal-checkout-in-psp.md) (Proposed)
 
 ### API contracts
 
@@ -105,6 +106,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [Bank public currency conversion API](api/bank-public-currency-conversion.md) (implemented; unauthenticated conversion to RSD)
 - [Parking → PSP: transaction initialization and full refund](api/parking-psp.md) (implemented for current bank-backed methods; status query remains open)
 - [PSP → Parking: signed payment/refund webhooks and return redirect](api/psp-parking.md) (Parking receiver and PSP outbox implemented)
+- [PSP → PayPal Orders v2 API](api/psp-paypal.md) (implemented)
 
 ### Features
 
@@ -121,5 +123,6 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [PSP login](features/psp-login.md) (student 1)
 - [PSP merchant integration configuration](features/psp-merchant-integration.md) (student 1)
 - [PSP Bank payment integration](features/psp-bank-payment-integration.md) (student 1 and student 2)
+- [PayPal checkout](features/paypal-payment.md) (student 1)
 - [Parking payment confirmation and return](features/parking-payment-confirmation.md) (student 3)
 - [Local Docker and integration configuration](features/local-docker-and-integration-config.md) (team)
