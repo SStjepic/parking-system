@@ -159,7 +159,7 @@ export function PaymentMethodsSection() {
               <article key={method.code} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-start gap-4 p-5 sm:p-6">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-sm font-bold text-indigo-700">
-                    {method.code === "QR" ? "QR" : "CC"}
+                    {method.code === "QR" ? "QR" : method.code === "PAYPAL" ? "PP" : "CC"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -169,7 +169,11 @@ export function PaymentMethodsSection() {
                       </span>
                     </div>
                     <p className="mt-1 text-sm leading-5 text-slate-600">
-                      {method.code === "QR" ? "Accept payments using a QR code." : "Accept card payments through your bank account."}
+                      {method.code === "QR"
+                        ? "Accept payments using a QR code."
+                        : method.code === "PAYPAL"
+                          ? "Accept PayPal payments to your company account."
+                          : "Accept card payments through your bank account."}
                     </p>
                     {!method.enabledGlobally && (
                       <p className="mt-2 text-xs font-medium text-amber-700">Currently unavailable</p>
@@ -206,6 +210,9 @@ export function PaymentMethodsSection() {
                             )}
                             {field.name === "accountNumber" && (
                               <p className="mt-1 text-xs text-slate-500">Use the format 160-0000000012345-12.</p>
+                            )}
+                            {field.name === "clientSecret" && method.state !== "NOT_CONFIGURED" && (
+                              <p className="mt-1 text-xs text-slate-500">Leave blank to keep the existing client secret.</p>
                             )}
                             {fieldErrors[field.name] && (
                               <p id={`${method.code}-${field.name}-error`} className="mt-1 text-sm text-rose-700">

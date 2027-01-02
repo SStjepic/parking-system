@@ -21,6 +21,7 @@ import rs.ac.uns.sep.team15.psp.bank.service.BankPaymentInitializer;
 import rs.ac.uns.sep.team15.psp.bank.service.BankPaymentSession;
 import rs.ac.uns.sep.team15.psp.merchant.Merchant;
 import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
+import rs.ac.uns.sep.team15.psp.paypal.service.PayPalPaymentService;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethod;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodCode;
 import rs.ac.uns.sep.team15.psp.payment.PaymentMethodRepository;
@@ -49,6 +50,7 @@ public class PaymentPageService {
     private final MerchantRepository merchantRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final PaymentMethodService paymentMethodService;
+    private final PayPalPaymentService payPalPaymentService;
     private final ReturnUrlResolver returnUrlResolver;
     private final TransactionMapper mapper;
     private final Clock clock;
@@ -73,6 +75,9 @@ public class PaymentPageService {
 
     // Deliberately NOT @Transactional: the bank call must never hold a database connection or a row lock.
     public SelectMethodResponse selectMethod(String token, PaymentMethodCode method) {
+        if (method == PaymentMethodCode.PAYPAL) {
+            return payPalPaymentService.begin(token);
+        }
         // Step 1 (short transaction): validate, go PENDING, store STAN + timestamp.
         BankPaymentSession session = bankPaymentInitializer.begin(token, method);
         if (!session.needsBankCall()) {

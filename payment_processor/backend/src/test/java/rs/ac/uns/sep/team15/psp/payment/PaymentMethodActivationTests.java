@@ -89,6 +89,7 @@ class PaymentMethodActivationTests {
         private final PspUserRepository users = mock(PspUserRepository.class);
         private final PaymentMethodRepository methods = mock(PaymentMethodRepository.class);
         private final PaymentPluginRegistry plugins = mock(PaymentPluginRegistry.class);
+        private final PaymentMethodSecretCipher secretCipher = mock(PaymentMethodSecretCipher.class);
         private final AuditService audit = mock(AuditService.class);
         private final PaymentMethod method = mock(PaymentMethod.class);
         private final PaymentMethodPlugin plugin = mock(PaymentMethodPlugin.class);
@@ -116,8 +117,9 @@ class PaymentMethodActivationTests {
             when(plugins.get(PaymentMethodCode.CARD)).thenReturn(plugin);
             when(plugin.fields()).thenReturn(List.of());
             when(plugin.validateAndNormalize(config)).thenReturn(config);
+            when(secretCipher.decrypt(null)).thenReturn(Map.of());
             service = new PaymentMethodService(methods, merchantMethods, merchants, users, plugins,
-                    java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), audit);
+                    secretCipher, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), audit);
         }
     }
 }

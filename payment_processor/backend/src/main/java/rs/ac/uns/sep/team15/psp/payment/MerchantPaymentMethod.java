@@ -35,6 +35,9 @@ public class MerchantPaymentMethod {
     @Column(name = "config_public", nullable = false, columnDefinition = "jsonb")
     private Map<String, String> configPublic;
 
+    @Column(name = "config_secret_enc")
+    private String configSecretEnc;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -46,10 +49,16 @@ public class MerchantPaymentMethod {
 
     public MerchantPaymentMethod(UUID merchantId, UUID methodId, Map<String, String> config,
                                  UUID userId, Instant now) {
+        this(merchantId, methodId, config, null, userId, now);
+    }
+
+    public MerchantPaymentMethod(UUID merchantId, UUID methodId, Map<String, String> config,
+                                 String encryptedSecrets, UUID userId, Instant now) {
         this.merchantId = merchantId;
         this.methodId = methodId;
         this.status = MerchantMethodStatus.INACTIVE;
         this.configPublic = config;
+        this.configSecretEnc = encryptedSecrets;
         this.createdAt = now;
         this.updatedAt = now;
         this.updatedBy = userId;
@@ -57,8 +66,9 @@ public class MerchantPaymentMethod {
 
     public boolean isActive() { return status == MerchantMethodStatus.ACTIVE; }
 
-    public void updateConfig(Map<String, String> config, UUID userId, Instant now) {
+    public void updateConfig(Map<String, String> config, String encryptedSecrets, UUID userId, Instant now) {
         this.configPublic = config;
+        this.configSecretEnc = encryptedSecrets;
         touch(userId, now);
     }
 

@@ -51,6 +51,17 @@ export function PublicPaymentPage({ token }) {
   const [statusInfo, setStatusInfo] = useState(null);
   const [statusError, setStatusError] = useState(null);
   const [nextPaymentUrl, setNextPaymentUrl] = useState(null);
+  const [providerQuote, setProviderQuote] = useState(null);
+  const [autoRedirect, setAutoRedirect] = useState(true);
+  const [paypalActionAttempt, setPaypalActionAttempt] = useState(0);
+  const [paypalActionError, setPaypalActionError] = useState(null);
+  const [paypalActionPending, setPaypalActionPending] = useState(false);
+  const [paypalActionComplete, setPaypalActionComplete] = useState(false);
+  const paypalOrderId = new URLSearchParams(window.location.search).get("token");
+  const isPaypalCancellation = new URLSearchParams(window.location.search).get("paypal") === "cancel";
+  const paypalActionInProgress = Boolean(
+    token && paypalOrderId && !paypalActionComplete && !paypalActionError,
+  );
 
   useEffect(() => {
     if (!token) return undefined;
@@ -81,8 +92,47 @@ export function PublicPaymentPage({ token }) {
     setStatusError(null);
     setSubmitError(null);
     setNextPaymentUrl(null);
+    setProviderQuote(null);
     setLoadAttempt((attempt) => attempt + 1);
   }
+
+  function retryPaypalAction() {
+    setPaypalActionError(null);
+    setPaypalActionPending(false);
+    setPaypalActionComplete(false);
+    setPaypalActionAttempt((attempt) => attempt + 1);
+  }
+
+  useEffect(() => {
+    if (!token || !paypalOrderId) return undefined;
+
+    let active = true;
+    publicPaymentApi(token, isPaypalCancellation ? "/paypal/cancel" : "/paypal/return", {
+      method: "POST",
+      body: { orderId: paypalOrderId },
+    })
+      .then((response) => {
+        if (!active) return;
+        setStatusInfo(response);
+        setPaypalActionComplete(true);
+        setPaypalActionPending(!response.finished);
+        setPage((current) => current && ({
+          ...current,
+          status: response.status,
+          methods: response.status === "CREATED" ? current.methods : [],
+        }));
+        if (response.finished) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+      })
+      .catch((error) => {
+        if (active) setPaypalActionError(error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, paypalOrderId, isPaypalCancellation, paypalActionAttempt]);
 
   const paymentStatus = page?.status;
   useEffect(() => {
@@ -129,6 +179,7 @@ export function PublicPaymentPage({ token }) {
     setSubmitting(true);
     setSubmitError(null);
     setNextPaymentUrl(null);
+    setProviderQuote(null);
     try {
       const response = await publicPaymentApi(token, "/select-method", {
         method: "POST",
@@ -139,6 +190,11 @@ export function PublicPaymentPage({ token }) {
       setStatusInfo(null);
       const redirectUrl = safeHttpUrl(response.redirectUrl);
       setNextPaymentUrl(redirectUrl);
+      const hasProviderQuote = response.providerAmount && response.providerCurrency;
+      setProviderQuote(hasProviderQuote
+        ? { amount: response.providerAmount, currency: response.providerCurrency }
+        : null);
+      setAutoRedirect(!hasProviderQuote);
       if (response.redirectUrl && !redirectUrl) {
         setSubmitError("The payment provider returned an invalid next-step link. Please contact the merchant.");
       }
@@ -153,10 +209,10 @@ export function PublicPaymentPage({ token }) {
   }
 
   useEffect(() => {
-    if (nextPaymentUrl) {
+    if (nextPaymentUrl && autoRedirect) {
       window.location.assign(nextPaymentUrl);
     }
-  }, [nextPaymentUrl]);
+  }, [nextPaymentUrl, autoRedirect]);
 
   if (!token) {
     return <PaymentShell><UnavailableState message="This payment link is incomplete or invalid." /></PaymentShell>;
@@ -224,7 +280,7 @@ export function PublicPaymentPage({ token }) {
                             className="size-4 accent-indigo-600"
                           />
                           <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-indigo-700 shadow-sm ring-1 ring-slate-200" aria-hidden="true">
-                            {method.code === "CARD" ? <CardIcon /> : method.code === "QR" ? <QrIcon /> : method.code?.slice(0, 2)}
+                            {method.code === "CARD" ? <CardIcon /> : method.code === "QR" ? <QrIcon /> : method.code === "PAYPAL" ? "PP" : method.code?.slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold text-slate-900">{method.name}</span>
@@ -273,7 +329,38 @@ export function PublicPaymentPage({ token }) {
               )}
               {statusError && <p role="status" className="mt-4 text-sm text-amber-800">{statusError}</p>}
 
-              {nextPaymentUrl && (
+              {paypalActionInProgress && <p role="status" className="mt-4 text-sm text-indigo-700">Confirming your PayPal payment…</p>}
+              {paypalActionPending && (
+                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                  <p role="status">PayPal has not confirmed the capture yet.</p>
+                  <button type="button" onClick={retryPaypalAction} className="mt-2 font-semibold underline underline-offset-2">
+                    Check PayPal again
+                  </button>
+                </div>
+              )}
+              {paypalActionError && (
+                <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+                  <p role="alert">{paypalActionError}</p>
+                  <button type="button" onClick={retryPaypalAction} className="mt-2 font-semibold underline underline-offset-2">
+                    Retry PayPal confirmation
+                  </button>
+                </div>
+              )}
+
+              {nextPaymentUrl && providerQuote && (
+                <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4">
+                  <p className="text-sm font-semibold text-indigo-950">
+                    PayPal order amount: {providerQuote.amount} {providerQuote.currency}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-indigo-800">
+                    Converted from {page.amount} {page.currency} using the current indicative Bank exchange rate.
+                  </p>
+                  <a href={nextPaymentUrl} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+                    Continue to PayPal <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
+              {nextPaymentUrl && !providerQuote && (
                 <a href={nextPaymentUrl} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
                   Continue to payment provider <span aria-hidden="true">→</span>
                 </a>

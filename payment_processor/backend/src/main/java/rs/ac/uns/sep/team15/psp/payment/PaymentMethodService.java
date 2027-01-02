@@ -9,6 +9,7 @@ import rs.ac.uns.sep.team15.psp.audit.AuditService;
 import rs.ac.uns.sep.team15.psp.merchant.MerchantRepository;
 import rs.ac.uns.sep.team15.psp.payment.dto.PaymentMethodResponse;
 import rs.ac.uns.sep.team15.psp.payment.exception.PaymentMethodException;
+import rs.ac.uns.sep.team15.psp.payment.plugin.ConfigField;
 import rs.ac.uns.sep.team15.psp.payment.plugin.PaymentPluginRegistry;
 import rs.ac.uns.sep.team15.psp.user.PspUser;
 import rs.ac.uns.sep.team15.psp.user.PspUserRepository;
@@ -16,8 +17,10 @@ import rs.ac.uns.sep.team15.psp.user.PspUserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -31,6 +34,7 @@ public class PaymentMethodService {
     private final MerchantRepository merchantRepository;
     private final PspUserRepository userRepository;
     private final PaymentPluginRegistry plugins;
+    private final PaymentMethodSecretCipher secretCipher;
     private final Clock clock;
     private final AuditService audit;
 
@@ -58,15 +62,25 @@ public class PaymentMethodService {
         PaymentMethod method = loadMethod(code);
         if (!method.isEnabledGlobally()) throw PaymentMethodException.disabled(code);
 
-        Map<String, String> config = plugins.get(code).validateAndNormalize(rawConfig);
+        var plugin = plugins.get(code);
+        MerchantPaymentMethod existing = merchantMethodRepository
+                .findByMerchantIdAndMethodId(merchantId, method.getId()).orElse(null);
+        Map<String, String> previousSecrets = existing == null
+                ? Map.of()
+                : secretCipher.decrypt(existing.getConfigSecretEnc());
+        Map<String, String> config = plugin.validateAndNormalize(
+                retainExistingSecrets(rawConfig, previousSecrets, plugin.secretFields()));
+        Map<String, String> publicConfig = selectFields(config, plugin.secretFields(), false);
+        String encryptedSecrets = secretCipher.encrypt(selectFields(config, plugin.secretFields(), true));
         Instant now = clock.instant();
 
-        MerchantPaymentMethod row = merchantMethodRepository
-                .findByMerchantIdAndMethodId(merchantId, method.getId())
-                .orElseGet(() -> new MerchantPaymentMethod(merchantId, method.getId(), config, user.getId(), now));
+        MerchantPaymentMethod row = existing == null
+                ? new MerchantPaymentMethod(merchantId, method.getId(), publicConfig,
+                        encryptedSecrets, user.getId(), now)
+                : existing;
 
         boolean wasActive = row.isActive();
-        row.updateConfig(config, user.getId(), now);
+        row.updateConfig(publicConfig, encryptedSecrets, user.getId(), now);
         if (activate) row.activate(user.getId(), now);
         merchantMethodRepository.save(row);
 
@@ -97,7 +111,9 @@ public class PaymentMethodService {
         if (active) {
             if (!method.isEnabledGlobally()) throw PaymentMethodException.disabled(code);
             // konfiguracija se provjerava ponovo, za slučaj da su se pravila plugina promijenila
-            plugins.get(code).validateAndNormalize(row.getConfigPublic());
+            var plugin = plugins.get(code);
+            plugin.validateAndNormalize(merge(row.getConfigPublic(),
+                    secretCipher.decrypt(row.getConfigSecretEnc())));
             row.activate(user.getId(), now);
         } else if (row.isActive()) {
             long activeCount = merchantMethodRepository
@@ -123,6 +139,18 @@ public class PaymentMethodService {
         return merchantMethodRepository.findAvailableCodes(merchantId, MerchantMethodStatus.ACTIVE);
     }
 
+    /** Retrieves credentials for an already-selected transaction, including after later deactivation. */
+    @Transactional(readOnly = true)
+    public Map<String, String> configurationForTransaction(UUID merchantId, PaymentMethodCode code) {
+        PaymentMethod method = loadMethod(code);
+        MerchantPaymentMethod row = merchantMethodRepository
+                .findByMerchantIdAndMethodId(merchantId, method.getId())
+                .orElseThrow(() -> PaymentMethodException.notConfigured(code));
+        Map<String, String> config = merge(row.getConfigPublic(),
+                secretCipher.decrypt(row.getConfigSecretEnc()));
+        return plugins.get(code).validateAndNormalize(config);
+    }
+
     private PspUser currentMerchantUser(String email) {
         PspUser user = userRepository.findByEmail(PspUser.normalizeEmail(email))
                 .orElseThrow(() -> new AccessDeniedException("Unknown user"));
@@ -144,8 +172,49 @@ public class PaymentMethodService {
         PaymentMethodState state = row == null ? PaymentMethodState.NOT_CONFIGURED
                 : row.isActive() ? PaymentMethodState.ACTIVE : PaymentMethodState.INACTIVE;
         boolean canDeactivate = state == PaymentMethodState.ACTIVE && activeCount > 1;
+        var plugin = plugins.get(m.getCode());
+        List<ConfigField> fields = plugin.fields().stream()
+                .map(field -> row != null && row.getConfigSecretEnc() != null
+                        && plugin.secretFields().contains(field.name())
+                        ? new ConfigField(
+                                field.name(), field.label(), field.type(), false, field.maxLength())
+                        : field)
+                .toList();
         return new PaymentMethodResponse(m.getCode(), m.getName(), state, m.isEnabledGlobally(),
                 row == null ? Map.of() : row.getConfigPublic(),
-                plugins.get(m.getCode()).fields(), canDeactivate);
+                fields, canDeactivate);
+    }
+
+    private static Map<String, String> retainExistingSecrets(Map<String, String> rawConfig,
+                                                              Map<String, String> previousSecrets,
+                                                              Set<String> secretFields) {
+        Map<String, String> config = new LinkedHashMap<>();
+        if (rawConfig != null) config.putAll(rawConfig);
+        for (String field : secretFields) {
+            String value = config.get(field);
+            if ((value == null || value.isBlank()) && previousSecrets.containsKey(field)) {
+                config.put(field, previousSecrets.get(field));
+            }
+        }
+        return config;
+    }
+
+    private static Map<String, String> merge(Map<String, String> publicConfig,
+                                              Map<String, String> secretConfig) {
+        Map<String, String> config = new LinkedHashMap<>(publicConfig);
+        config.putAll(secretConfig);
+        return config;
+    }
+
+    private static Map<String, String> selectFields(Map<String, String> config,
+                                                     Set<String> secretFields,
+                                                     boolean secrets) {
+        Map<String, String> selected = new LinkedHashMap<>();
+        config.forEach((name, value) -> {
+            if (secretFields.contains(name) == secrets) {
+                selected.put(name, value);
+            }
+        });
+        return Map.copyOf(selected);
     }
 }

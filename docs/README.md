@@ -96,6 +96,7 @@ Create a feature doc when you start a feature, and keep it current until the fea
 - [0029: Extension paid before expiry reopens an expired session](decisions/0029-extension-paid-before-expiry.md) (Accepted)
 - [0030: Payment status reconciliation](decisions/0030-payment-status-reconciliation.md) (Proposed)
 - [0031: Run the initial PayPal checkout inside the PSP](decisions/0031-paypal-checkout-in-psp.md) (Proposed)
+- [0032: Rolling deployment of payment plugins](decisions/0032-rolling-deployment-of-payment-plugins.md)
 
 ### API contracts
 
